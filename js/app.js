@@ -188,7 +188,8 @@ const act = {
     await b.commit();
   },
   async joinFridge(raw) {
-    const uid = S.user.uid, code = raw.trim().toUpperCase();
+    const uid = S.user.uid, code = String(raw || "").replace(/\s/g, "").toUpperCase();
+    if (code.length !== 6) throw new Error("招待コード（6文字）を入れてください");
     const fid = (await getDoc(doc(db, "fridgeInvites", code))).data()?.fridgeId;
     if (!fid) throw new Error("招待コードが見つかりません");
     await updateDoc(doc(db, "fridges", fid), { members: arrayUnion(uid), [`memberNames.${uid}`]: myName(), [`joinedAt.${uid}`]: Date.now(), joinCode: code });
@@ -347,8 +348,8 @@ function renderNoFridge() {
   $app.innerHTML = `<div class="page stack"><h1>冷蔵庫を用意しましょう</h1><p class="muted">新しく作るか、もう一人から招待コードを教えてもらって参加します。</p>
     <input id="fname" placeholder="冷蔵庫の名前（例：瑞希の家）"><button id="create">新しく作る</button>
     <hr><input id="code" placeholder="招待コード（6文字）" maxlength="6"><button class="ghost" id="join">参加する</button>${toastHtml()}</div>`;
-  document.getElementById("create").onclick = () => busy(() => act.createFridge(document.getElementById("fname").value.trim()));
-  document.getElementById("join").onclick = () => busy(() => act.joinFridge(document.getElementById("code").value));
+  document.getElementById("create").onclick = () => { const n = document.getElementById("fname").value.trim(); busy(() => act.createFridge(n)); };
+  document.getElementById("join").onclick = () => { const c = document.getElementById("code").value; busy(() => act.joinFridge(c)); };
 }
 
 const toastHtml = () => (S.toast ? `<div class="toast">${esc(S.toast)}</div>` : "");
