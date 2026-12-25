@@ -1,7 +1,7 @@
 // 圏外でも開けるようにする係と、ウェブ通知の受け取り（GitHub Actions の毎時ジョブから FCM で届く）
-const VERSION = "ce406a71bac9";
+const VERSION = "42fb3b43adfb";
 const SHELL = ["index.html","shelf_life.json","manifest.webmanifest","css/app.css","js/app.js","js/config.js","js/core.js","js/core3.js","js/pictures.js","js/store.js","js/ui/cook.js","js/ui/log.js","js/ui/parts.js","js/ui/recipe.js","js/ui/route.js","js/ui/settings.js","js/ui/shop.js","js/ui/stock.js","js/vendor/htm-preact.js","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable.png","img/p/lamp0.webp","img/p/lamp1.webp","img/p/magnets.webp","img/p/mid-n.webp","img/p/mid.webp","img/p/steel-n.webp","img/p/steel.webp","img/p/table.webp","img/p/top-n.webp","img/p/top.webp"];
-const PICS = "pics-e8b48c1a";
+const PICS = "pics-f19c4a28";
 const KEEP = `app-${VERSION}`, LIB = "lib-1";
 importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging-compat.js");

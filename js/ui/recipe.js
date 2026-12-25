@@ -8,7 +8,7 @@ const TABS = [["useup", "使い切り"], ["dish", "作りたい物"], ["week", "
 let last = "useup"; // ほかの画面から戻ったときに同じところを開く
 export const showRecipeTab = (t) => { last = t; };
 const pantry = () => current().pantry || [];
-const missText = (r) => { const m = D.missingFor(r, S.items, pantry()); return !m.length ? "買い足しはありません" : m.length <= 2 ? `${m.join("と")}を買い足す` : `${m[0]}など${m.length}品を買い足す`; };
+const missText = (r) => { if (!r.ingredients) return ""; const m = D.missingFor(r, S.items, pantry()); return !m.length ? "買い足しはありません" : m.length <= 2 ? `${m.join("と")}を買い足す` : `${m[0]}など${m.length}品を買い足す`; };
 const meta = (r) => [r.minutes ? `${r.minutes}分` : "", r.servings ? `${r.servings}人分` : ""].filter(Boolean).join("、");
 /** この料理で使う在庫（期限の近い順、同じ物は1回） */
 const usesOf = (r) => { const m = new Map(); (r.ingredients || []).forEach((g) => { const it = D.stockFor(g.name, S.items); if (it) m.set(it.id, it); }); return [...m.values()].sort((a, b) => a.expiry.localeCompare(b.expiry)); };

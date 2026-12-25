@@ -107,7 +107,7 @@ function enter() {
     watch("items", query(col("items"), where("status", "==", "active")), (s) => { S.items = rows(s).sort((a, b) => a.expiry.localeCompare(b.expiry)); S.sug ??= savedSuggest(); native?.stock(f.name, S.items.map(({ name, expiry, reserve }) => ({ name, expiry, reserve: !!reserve }))); autoMemo(); });
     watch("closed", query(col("items"), where("closedAt", ">=", Date.now() - 400 * 864e5)), (s) => { S.closed = rows(s); autoMemo(); });
     watch("shopping", col("shopping"), (s) => { S.shopping = rows(s).sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0)); autoMemo(); });
-    watch("meals", col("meals"), (s) => { S.meals = rows(s).sort(byAt("at")); });
+    watch("meals", query(col("meals"), where("at", ">=", Date.now() - 400 * 864e5)), (s) => { S.meals = rows(s).sort(byAt("at")); });
     watch("recipes", col("recipes"), (s) => { S.recipes = rows(s).sort(byAt("savedAt")); });
     watch("plans", col("plans"), (s) => { S.plans = rows(s).sort(byAt("at")); });
     watch("dinners", query(col("dinners"), where("date", ">=", C.addDays(today(), -1))), (s) => { S.dinners = Object.fromEntries(rows(s).map((d) => [d.id, d])); });
