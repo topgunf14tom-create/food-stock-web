@@ -15,11 +15,13 @@ import { DISH_KINDS } from "./pictures.js";
 
 C.initShelf(await (await fetch("shelf_life.json")).json());
 // Android アプリの中だけにある端末機能。こちらから頼むのは postMessage、答えは onmessage で届く
-const port = window.FoodStockApp ?? null, DO = ["login", "logout", "keepScreenOn", "night", "notifyHour", "stock", "calendar", "askCalendar"];
+const port = window.FoodStockApp ?? null, DO = ["login", "logout", "keepScreenOn", "night", "notifyHour", "stock", "calendar", "askCalendar", "openSettings"];
 export const native = port && Object.fromEntries(DO.map((k) => [k, (...a) => port.postMessage(JSON.stringify([k, ...a]))]));
-let titles = []; // 端末カレンダーの今日の予定
+let askedCal = false;
+/** 端末カレンダー。ok=見ている、ask=許可がまだ、off=断られている、none=状態を返さない前の版のアプリで、押しても予定が無かった */
+const calendar = (titles = [], state) => ({ titles, state: state ?? (titles.length ? "ok" : askedCal ? "none" : "ask") });
 if (port) {
-  port.onmessage = (e) => { const [k, ...v] = JSON.parse(e.data); if (k === "calendar") { titles = v[0]; emit(); } if (k === "appCheck") answer?.(...v); if (k === "insets") { const r = document.documentElement.style; r.setProperty("--sat", `${v[0]}px`); r.setProperty("--sab", `${v[1]}px`); } };
+  port.onmessage = (e) => { const [k, ...v] = JSON.parse(e.data); if (k === "calendar") { S.cal = calendar(...v); emit(); } if (k === "appCheck") answer?.(...v); if (k === "insets") { const r = document.documentElement.style; r.setProperty("--sat", `${v[0]}px`); r.setProperty("--sab", `${v[1]}px`); } };
   native.calendar();
 }
 const app = initializeApp(firebaseConfig);
@@ -45,7 +47,7 @@ const memo = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k))
 export const S = {
   user: undefined, me: null, fridges: null, items: [], closed: [], shopping: [], meals: [], recipes: [], plans: [], dinners: {},
   toast: null, busy: "", theme: memo.get("theme", "auto"), shopMode: memo.get("shopMode", false), sug: null, ready: {},
-  rq: { conds: [], dish: "", days: 7 },
+  rq: { conds: [], dish: "", days: 7 }, cal: calendar(),
 };
 const listeners = new Set();
 export const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -219,7 +221,7 @@ async function budget() {
 }
 /** 今日の人数：夕飯の答え ＋（アプリなら）端末カレンダーの出張・来客 */
 export function dinner(date = today()) {
-  const ans = { ...S.dinners[date]?.ans }, plan = date === today() ? titles : [];
+  const ans = { ...S.dinners[date]?.ans }, plan = date === today() ? S.cal.titles : [];
   if (ans[S.user?.uid] === undefined && plan.some((s) => /出張/.test(s))) ans[S.user.uid] = "skip";
   const c = D.dinnerCount(members(), ans), guest = plan.some((s) => /来客|お客/.test(s)) ? 2 : 0;
   return { ans, ...c, guest, servings: c.servings + guest };
@@ -286,6 +288,7 @@ export const act = {
     const reg = await navigator.serviceWorker.register("firebase-messaging-sw.js"), token = await getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: reg });
     await setDoc(doc(db, "users", uid(), "fcmTokens", token), { platform: "web", updatedAt: Date.now() }); say("このスマホでお知らせを受け取ります");
   },
+  askCalendar() { askedCal = true; native.askCalendar(); },
   theme(v) { S.theme = v; memo.set("theme", v); emit(); },
 
   /** 記録をさかのぼる：古い月を開いたときだけ、その前の月の頭から読む */

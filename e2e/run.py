@@ -83,6 +83,22 @@ with sync_playwright() as pw:
     a=App(pw,PORT%'native-token'); p=a.p; ok(not p.evaluate("()=>window.FoodStockApp.sent.some(m=>m[0]==='appCheck')") and not p.evaluate('()=>window.__appCheck.isTokenAutoRefreshEnabled'),'アプリを開いただけでは確認を取りに行かない'); ok(p.evaluate(ASK)=='native-token','アプリでは端末の確認を使う'); errs(a,'Android の確認')
     a=App(pw,PORT%''); p=a.p; ok(p.evaluate(ASK)=='recaptcha','端末の確認が取れなければ reCAPTCHA にする'); a.end()
     a=App(pw,"window.__fail=()=>new Error('AI: Error fetching from https://firebasevertexai.googleapis.com: [403 ] Firebase App Check token is invalid.')"); p=a.p; a.tab('レシピ'); a.tap('料理を3つ考える'); p.wait_for_timeout(500); ok('利用確認' in p.locator('.toast').inner_text(),f"利用確認で断られたら分かる言葉で出す {p.locator('.toast').inner_text()!r}"); a.end()
+    # ---- Android アプリの中：設定のカレンダー ----
+    CAL="window.FoodStockApp={sent:[],postMessage(s){const m=JSON.parse(s);this.sent.push(m);if(/calendar/i.test(m[0]))setTimeout(()=>this.onmessage({data:JSON.stringify(['calendar',...window.__cal(m[0])])}),20)}};window.__cal=%s"
+    def cal(flag):
+        a=App(pw,CAL%flag); p=a.p; p.get_by_role('button',name='設定').click(); p.wait_for_timeout(200); return a,p,p.locator('.set section',has_text='カレンダーの予定')
+    a,p,c=cal("()=>[['福岡へ出張','歯医者'],'ok']"); t=c.inner_text(); ok('カレンダーを見ています' in t and '福岡へ出張' in t and '許可を出す' not in t,f'許可ずみなら、見ていることと今日の出張が分かる {t!r}'); p.go_back(); p.wait_for_timeout(200); a.tab('レシピ'); ok('1人分' in p.locator('.dine').inner_text(),'出張の日は自分の夕飯を数えない'); errs(a,'カレンダー')
+    a,p,c=cal("(k)=>k==='askCalendar'?[['会議'],'ok']:[[],'ask']"); c.get_by_role('button',name='許可を出す').click(); p.wait_for_timeout(200); t=c.inner_text(); ok('カレンダーを見ています' in t and '1件' in t,f'許可を出すと、その場で変わる {t!r}'); a.end()
+    a,p,c=cal("(k)=>k==='askCalendar'?[[],'off']:[[],'ask']"); c.get_by_role('button',name='許可を出す').click(); p.wait_for_timeout(200); ok('オフ' in c.inner_text(),f'断られていたら、そう書く {c.inner_text()!r}'); [b.click() for b in c.get_by_role('button',name='スマホの設定を開く').all()]; ok(p.evaluate("()=>window.FoodStockApp.sent.some(m=>m[0]==='openSettings')"),'スマホの設定を開ける'); a.end()
+    a,p,c=cal("()=>[[]]"); c.get_by_role('button',name='許可を出す').click(); p.wait_for_timeout(200); ok('見つかりませんでした' in c.inner_text(),f'前の版のアプリでも、押したあとに何か出る {c.inner_text()!r}'); a.end()
+    # ---- Android アプリの中：画面を送っても、時計や電波の所に中身が重ならない ----
+    a=App(pw,"window.FoodStockApp={postMessage(s){if(JSON.parse(s)[0]==='calendar')setTimeout(()=>this.onmessage({data:'[\"insets\",36,16]'}),20)}}"); p=a.p; TOP="()=>{const e=document.elementFromPoint(120,14);return e&&(e.closest('.cover')||e.closest('.head'))?'':(e?.textContent||e?.className||'').slice(0,20)}"; bad_=[]
+    for t in ('在庫','買い物','レシピ','記録'):
+        a.tab(t); p.evaluate('scrollTo(0,260)'); p.wait_for_timeout(250); r=p.evaluate(TOP) if p.evaluate('scrollY')>0 else ''
+        if r: bad_.append((t,r))
+    p.get_by_role('button',name='設定').click(); p.wait_for_timeout(200); p.locator('.full').evaluate('e=>e.scrollTo(0,1200)'); p.wait_for_timeout(250); r=p.evaluate(TOP)
+    if r: bad_.append(('設定',r))
+    ok(not bad_,f'時計の所に中身が重ならない {bad_}'); a.end()
     # ---- ほかの人が先に消した ----
     a=App(pw); p=a.p; item2=p.locator('.food[aria-label^="キムチ "]').first; item2.click(); p.wait_for_selector('.sheet'); p.evaluate("()=>{const k=[...window.__db].find(([k,v])=>v.name==='キムチ'&&v.status==='active')[0]; window.__db.delete(k)}"); p.evaluate("async()=>{const m=await import('/__fake.js'); await m.setDoc({path:'x/y'},{a:1})}"); p.wait_for_timeout(300); ok('もうありません' in p.locator('.sheet').inner_text(),'開いている間に消えても落ちない'); errs(a,'同時')
 print(f'{n-len(bad)}/{n} 成功'); sys.exit(1 if bad else 0)
