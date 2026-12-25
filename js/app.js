@@ -2,7 +2,7 @@
 import { html, render, useEffect, useState } from "./vendor/htm-preact.js";
 import { S, act, current, hush, native, onChange, run, say } from "./store.js";
 import { R, open, tab } from "./ui/route.js";
-import { Food, Icon, isNight } from "./ui/parts.js";
+import { Food, Icon, isNight, topEdge } from "./ui/parts.js";
 import { Add, Check, Fridges, Item, NewFridge, Shelf, Shoot, Stock } from "./ui/stock.js";
 import { Shop } from "./ui/shop.js";
 import { Cooked, DayPage, DishPage, Recipe } from "./ui/recipe.js";
@@ -32,11 +32,12 @@ function App() {
   useEffect(() => { const h = () => setNet(navigator.onLine); addEventListener("online", h); addEventListener("offline", h); return () => { removeEventListener("online", h); removeEventListener("offline", h); }; }, []);
   // 日付が変わったら「あと何日」を数え直す
   useEffect(() => { const h = () => document.visibilityState === "visible" && tick((n) => n + 1); document.addEventListener("visibilitychange", h); return () => document.removeEventListener("visibilitychange", h); }, []);
-  useEffect(() => { document.documentElement.classList.toggle("night", night); document.querySelector("meta[name=theme-color]").content = night ? "#2A3136" : "#FFFFFF"; native?.night(night); }, [night]);
+  useEffect(() => { document.documentElement.classList.toggle("night", night); document.querySelector("meta[name=theme-color]").content = night ? "#2A3136" : "#FFFFFF"; }, [night]);
+  useEffect(topEdge); useEffect(() => { addEventListener("scroll", topEdge, { passive: true }); return () => removeEventListener("scroll", topEdge); }, []);
   const locked = R.stack.length > 0 || S.busy; useEffect(() => { document.body.style.overflow = locked ? "hidden" : ""; }, [!!locked]);
   const T = TAB[R.tab];
   const cooking = R.stack.some((l) => l.name === "cook"), room = cooking ? 0 : timerCount() * 66; // 動いているタイマーの分だけ、下のボタンを上げる
-  return html`<div class=${`app ${night ? "night" : ""}`} style=${`--tm:${room}px`}>
+  return html`<div class=${`app ${night ? "night" : ""}`} style=${`--tm:${room}px`}><div class="cover" />
     ${S.user === null ? html`<${Login} />` : !body ? html`<div class="steel" />` : !f ? html`<${First} />` : html`${!net && html`<div class="netoff">圏外です。書いた内容は、つながったときに送ります</div>`}<${T} key=${`${R.tab}-${f.id}`} night=${night} /><${Nav} />
       ${R.stack.map(({ name, props, k }) => { const L = LAYER[name]; return html`<${L} key=${k} ...${props} night=${night} />`; })}${!cooking && html`<${Timers} cls=${`float ${R.stack.length ? "low" : ""}`} />`}`}
     ${S.toast && html`<div class=${`toast ${R.stack.length || R.tab === "shop" ? "high" : ""}`} role="status" key=${S.toast.at}><span class="grow">${S.toast.msg}</span>${S.toast.undo && html`<button onClick=${() => { const u = S.toast.undo; hush(); u(); }}>元に戻す</button>`}</div>`}

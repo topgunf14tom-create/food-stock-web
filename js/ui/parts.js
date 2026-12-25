@@ -2,12 +2,21 @@
 import { html, useEffect, useRef, useState } from "../vendor/htm-preact.js";
 import { S, act, C, D, today, emit, native } from "../store.js";
 import { foodPic, dishPic } from "../pictures.js";
-import { close, open } from "./route.js";
+import { R, close, open } from "./route.js";
 
 // ---- 昼夜 ----
 const dark = matchMedia("(prefers-color-scheme: dark)");
 dark.addEventListener?.("change", emit);
 export const isNight = () => (S.theme === "auto" ? dark.matches : S.theme === "night");
+
+/** 画面の上端（アプリでは時計や電波の下）。送っているあいだは帯を敷いて中身と重ねない。時計の色も下にある物に合わせる */
+let was = "";
+export function topEdge() {
+  const rolled = scrollY > 6; document.documentElement.classList.toggle("rolled", rolled);
+  if (!native) return;
+  const night = isNight(), dark = night || (!rolled && !R.stack.length && !!document.querySelector(".page .hero")), k = `${night}${dark}`;
+  if (k !== was) { was = k; native.night(night, dark); }
+}
 
 // ---- アイコン（線画） ----
 const I = {

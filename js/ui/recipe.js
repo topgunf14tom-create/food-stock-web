@@ -1,8 +1,8 @@
 // レシピ：使い切り・作りたい物・1週間・レシピ帳、作り方、作った
-import { html, useState } from "../vendor/htm-preact.js";
+import { html, useEffect, useState } from "../vendor/htm-preact.js";
 import { S, act, current, dinner, members, nameOf, run, today, C, D } from "../store.js";
 import { close, open, swap } from "./route.js";
-import { Chips, Dish, Food, Full, Head, Icon, Pick, Seg, Sheet, Shot, dishView, enter, md, tone, wd } from "./parts.js";
+import { Chips, Dish, Food, Full, Head, Icon, Pick, Seg, Sheet, Shot, dishView, enter, md, tone, topEdge, wd } from "./parts.js";
 
 const TABS = [["useup", "使い切り"], ["dish", "作りたい物"], ["week", "1週間"], ["book", "レシピ帳"]], CONDS = ["15分以内", "レンジだけ", "洗い物少なめ"];
 let last = "useup"; // ほかの画面から戻ったときに同じところを開く
@@ -55,7 +55,9 @@ function Book() {
     <${Pick} multiple cls="cta line" onPick=${readShots}><${Icon} n="camera" s=${24} />スクショからレシピを入れる</${Pick}></div>`;
 }
 export function Recipe() {
-  const [t, setT] = useState(last), go = (v) => { last = v; setT(v); scrollTo(0, 0); }, tabs = html`<div class="tabs" role="group" aria-label="レシピの種類">${TABS.map(([v, l]) => html`<button aria-current=${v === t ? "true" : undefined} onClick=${() => go(v)}>${l}</button>`)}</div>`;
+  const [t, setT] = useState(last);
+  useEffect(topEdge, [t]);
+  const go = (v) => { last = v; setT(v); scrollTo(0, 0); }, tabs = html`<div class="tabs" role="group" aria-label="レシピの種類">${TABS.map(([v, l]) => html`<button aria-current=${v === t ? "true" : undefined} onClick=${() => go(v)}>${l}</button>`)}</div>`;
   return html`<div class="page panel"><main>${t === "useup" ? html`<${Useup} tabs=${tabs} />` : html`<div class="plain"><${Head} title="レシピ" />${tabs}</div>${t === "dish" ? html`<${Want} />` : t === "week" ? html`<${Week} />` : html`<${Book} />`}`}</main></div>`;
 }
 
