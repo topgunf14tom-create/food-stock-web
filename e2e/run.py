@@ -52,6 +52,23 @@ with sync_playwright() as pw:
     a.tap('まさゆきの家'); a.tap('瑞希の家'); p.wait_for_timeout(300); ok('瑞希の家' in p.locator('.head').first.inner_text() and p.locator('.vacant').count()==1,'冷蔵庫を切り替えられる'); errs(a,'設定')
     a=App(pw,'window.__nofridge=1'); p=a.p; p.evaluate("()=>{window.__db.set('fridgeInvites/ABC234',{fridgeId:'f9'});window.__db.set('fridges/f9',{name:'瑞希の家',members:['u2'],memberNames:{u2:'瑞希'},joinedAt:{},inviteCode:'ABC234',staples:[],archived:false})}"); i=p.get_by_placeholder('6文字のコード'); i.fill('zzzzzz'); a.tap('参加',exact=True); p.wait_for_timeout(300); ok('見つかりません' in p.locator('.toast').inner_text() and i.input_value()=='zzzzzz','違うコードでは参加できず、書いた字は消えない'); i.fill('ａｂｃ２３４'); a.tap('参加',exact=True); p.wait_for_timeout(500); ok('瑞希の家' in p.locator('.head').first.inner_text() and a.db('fridges/f9')['members']==['u2','u1'],'全角・小文字のコードでも参加できる'); errs(a,'参加')
     a=App(pw,'window.__nologin=1'); p=a.p; p.get_by_placeholder('メールアドレス').fill('a@b.c'); p.get_by_placeholder('パスワード').fill('ng'); a.tap('ログイン'); p.wait_for_timeout(300); ok('違います' in p.locator('.toast').inner_text(),'違うパスワードを知らせる'); p.get_by_placeholder('パスワード').fill('ok'); a.tap('ログイン'); p.wait_for_selector('.nav'); errs(a,'ログイン')
+    # ---- タイマーは料理中の画面の外でも ----
+    a=App(pw); p=a.p; a.tab('レシピ'); a.tap('レシピ帳'); p.locator('.card',has_text='ホットケーキ').click(); p.wait_for_timeout(150); a.tap('作りながら見る'); a.tap('次へ'); a.tap('3分をはかる'); ok(p.locator('.timer').count()==1,'料理中の画面にタイマーは1つ'); p.go_back(); p.wait_for_timeout(200); ok(p.locator('.timer').count()==1,'作り方に戻ってもタイマーが見える'); p.go_back(); p.wait_for_timeout(200); a.tab('在庫'); ok(p.locator('.timer').count()==1 and '手順2' in p.locator('.timer').inner_text(),'在庫の画面でもタイマーが見える')
+    def hit(sel): return p.evaluate("(s)=>{const e=document.querySelector(s);e.scrollIntoView({block:'end'});const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return e.contains(h)}",sel)
+    p.wait_for_selector('.toast',state='detached'); a.tab('買い物'); ok(hit('.mode button'),'タイマーが「買い物を終える」を隠さない'); a.tab('在庫'); p.evaluate('scrollTo(0,0)'); p.locator('.food').first.click(); p.wait_for_timeout(300); ok(hit('.sheet .more .chip'),'タイマーが板の下のボタンを隠さない'); p.go_back(); p.wait_for_timeout(200)
+    p.evaluate("()=>{const t=JSON.parse(localStorage.timers); t[0].end=Date.now()+900; localStorage.timers=JSON.stringify(t)}"); p.reload(); p.wait_for_selector('.nav'); p.wait_for_timeout(1500); ok(p.locator('.timer.ring').count()==1,'開き直しても時間になれば知らせる'); [b.click() for b in p.get_by_role('button',name='音を止める').all()]; p.wait_for_timeout(150); ok(p.locator('.timer').count()==0,'音を止めると消える'); errs(a,'タイマー')
+    # ---- 写真が読めないとき ----
+    a=App(pw); p=a.p; a.tab('レシピ'); a.tap('レシピ帳'); p.locator('.card',has_text='ホットケーキ').click(); p.wait_for_timeout(150); a.tap('作った',exact=True); (OUT/'_bad.png').write_bytes(b'broken')
+    with p.expect_file_chooser() as fc: p.get_by_role('button',name='料理の写真を付ける').click()
+    fc.value.set_files([str(OUT/'_bad.png')]); a.tap('記録する'); p.wait_for_timeout(500); ok('写真を読み込めませんでした' in p.locator('.toast').inner_text() and p.locator('.sheet').count()==1,'写真が読めなければ理由を出し、入力は消えない'); a.end()
+    # ---- 読む量（無料枠） ----
+    a=App(pw,'window.__old=1'); p=a.p; p.wait_for_timeout(500); R=p.evaluate('()=>window.__reads'); ok(not any('old' in r['ids'] for r in R),'開いたときは古い記録を読まない'); ok(all(r['by'] in ('date','createdAt') for r in R if r['path'].endswith('/receipts')),f"レシートは期間で絞って読む {[r['by'] for r in R if r['path'].endswith('/receipts')]}")
+    p.reload(); p.wait_for_selector('.nav'); p.wait_for_timeout(500); R=p.evaluate('()=>window.__reads'); ok(not any('r40u1' in r['ids'] for r in R if r['by'] in ('createdAt','importedAt','')),'2回目からは前に見たレシートを読み直さない')
+    a.tab('記録'); m=p.evaluate("()=>new Date(Date.now()+9*36e5-200*864e5).toISOString().slice(0,7)"); 
+    for _ in range(9):
+        if f"{int(m[5:])}月は" in p.locator('.page').inner_text(): break
+        a.tap('前の月'); p.wait_for_timeout(120)
+    t=p.locator('.page').inner_text(); ok(f"{int(m[5:])}月は1品" in t and '冷やし中華' in t,f'古い月を開くと、その月の記録を読む {t[:80]!r}'); errs(a,'読む量')
     # ---- ほかの人が先に消した ----
     a=App(pw); p=a.p; item2=p.locator('.food[aria-label^="キムチ "]').first; item2.click(); p.wait_for_selector('.sheet'); p.evaluate("()=>{const k=[...window.__db].find(([k,v])=>v.name==='キムチ'&&v.status==='active')[0]; window.__db.delete(k)}"); p.evaluate("async()=>{const m=await import('https://www.gstatic.com/__fake.js'); await m.setDoc({path:'x/y'},{a:1})}"); p.wait_for_timeout(300); ok('もうありません' in p.locator('.sheet').inner_text(),'開いている間に消えても落ちない'); errs(a,'同時')
 print(f'{n-len(bad)}/{n} 成功'); sys.exit(1 if bad else 0)

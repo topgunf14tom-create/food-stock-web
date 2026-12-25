@@ -1,5 +1,5 @@
 // 記録：食べきった品数と、料理の写真
-import { html, useState } from "../vendor/htm-preact.js";
+import { html, useEffect, useState } from "../vendor/htm-preact.js";
 import { S, act, members, nameOf, today, D } from "../store.js";
 import { close, open } from "./route.js";
 import { Food, Head, Heart, Icon, Sheet, Shot, md, wd } from "./parts.js";
@@ -8,6 +8,7 @@ const shift = (ym, n) => { const [y, m] = ym.split("-").map(Number); return new 
 const Hearts = ({ m }) => members().map((id, i) => html`<${Heart} who=${i} name=${nameOf(id)} on=${m.again?.[id]} onClick=${() => id === S.user.uid && act.again(m, !m.again?.[id])} />`);
 export function Log() {
   const now = today().slice(0, 7), [ym, setYm] = useState(now), l = D.monthLog(S.closed, ym), M = `${+ym.slice(5)}月`, d = l.prevYen - l.yen, meals = S.meals.filter((m) => m.date?.startsWith(ym)), show = l.foods.slice(0, 40);
+  useEffect(() => act.lookBack(ym), [ym]);
   // 磁石の色と傾きは順番で決める（読み直しても動かない）
   return html`<div class="steel" /><div class="page"><${Head} title="食べた記録" /><main>
     <div style="padding:4px 20px 0"><div class="row"><p class="grow" style="font-size:19px;font-weight:700;line-height:1.45">${l.total ? html`${M}は${l.total}品のうち<br />${l.eaten === l.total ? "全部" : `${l.eaten}品を`}食べきりました` : html`${M}に使い切った物は<br />まだありません`}</p>

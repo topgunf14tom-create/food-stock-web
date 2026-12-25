@@ -20,7 +20,7 @@ const test = { "==": (a, b) => a === b, ">=": (a, b) => a != null && a >= b, "ar
 const list = (q) => { const n = q.path.split("/").length + 1, docs = [...DB.keys()].filter((k) => k.startsWith(`${q.path}/`) && k.split("/").length === n && (q.w || []).every((w) => test[w.op](DB.get(k)[w.field], w.value))).sort().map(snap); return { docs, empty: !docs.length, size: docs.length }; };
 const read = (r) => (r.type === "col" ? list(r) : snap(r.path));
 const fire = () => setTimeout(() => subs.forEach((s) => s()), 0);
-export const onSnapshot = (r, fn) => { let last; const s = () => { const v = read(r), k = JSON.stringify(r.type === "col" ? v.docs.map((d) => [d.id, d.data()]) : v.data() ?? null); if (k !== last) { last = k; fn(v); } }; subs.add(s); setTimeout(s, 0); return () => subs.delete(s); };
+export const onSnapshot = (r, fn) => { let last; if (r.type === "col") count(r, list(r)); const s = () => { const v = read(r), k = JSON.stringify(r.type === "col" ? v.docs.map((d) => [d.id, d.data()]) : v.data() ?? null); if (k !== last) { last = k; fn(v); } }; subs.add(s); setTimeout(s, 0); return () => subs.delete(s); };
 const W = {
   set: (r, d, o) => { if (o?.merge) { const t = clone(DB.get(r.path)) || {}; merge(t, d); DB.set(r.path, t); } else DB.set(r.path, plain(d)); },
   update: (r, a, ...rest) => { if (!DB.has(r.path)) throw Object.assign(new Error(`No document to update: ${r.path}`), { code: "not-found" }); const t = clone(DB.get(r.path)); if (a instanceof FieldPath || typeof a === "string") { const l = [a, ...rest]; for (let i = 0; i < l.length; i += 2) put(t, split(l[i]), l[i + 1]); } else for (const [k, v] of Object.entries(a)) put(t, split(k), v); DB.set(r.path, t); },
@@ -29,7 +29,9 @@ const W = {
 const bad = (v, at = "") => { if (v === undefined) throw new Error(`undefined は保存できません（${at}）`); if (v && typeof v === "object" && !v[OP]) for (const [k, x] of Object.entries(v)) bad(x, `${at}.${k}`); };
 const does = (k) => async (r, ...a) => { a.forEach((x) => !(x instanceof FieldPath) && bad(x, r.path)); W[k](r, ...a); (window.__log ??= []).push([k, r.path, clone(a[0] instanceof FieldPath ? { [a[0].keys.join(".")]: a[1] } : a[0])]); fire(); };
 export const setDoc = does("set"), updateDoc = does("update"), deleteDoc = does("delete");
-export const getDoc = async (r) => snap(r.path), getDocs = async (q) => list(q);
+// 読んだ件数（無料枠に効く）を数えられるようにする
+const count = (q, l) => { (window.__reads ??= []).push({ path: q.path, by: (q.w || []).map((w) => w.field).join(), ids: l.docs.map((d) => d.id) }); return l; };
+export const getDoc = async (r) => snap(r.path), getDocs = async (q) => ({ ...count(q, list(q)), metadata: { fromCache: false } });
 const many = () => { const ops = []; const add = (k) => (r, ...a) => { a.forEach((x) => bad(x, r.path)); ops.push([k, r, a]); return b; }; const b = { set: add("set"), update: add("update"), delete: add("delete"), commit: async () => { ops.forEach(([k, r, a]) => W[k](r, ...a)); (window.__log ??= []).push(["batch", ops.length, ops.map(([k, r]) => `${k} ${r.path}`)]); fire(); } }; return b; };
 export const writeBatch = many;
 export const runTransaction = async (_, fn) => { const b = many(); const v = await fn({ get: async (r) => snap(r.path), set: b.set, update: b.update, delete: b.delete }); await b.commit(); return v; };

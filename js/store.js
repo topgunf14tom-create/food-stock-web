@@ -83,6 +83,14 @@ const subs = {};
 const sub = (name, fn) => { subs[name]?.(); subs[name] = fn?.(); };
 const watch = (name, q, fn) => sub(name, () => onSnapshot(q, (s) => { S.ready[name] = true; fn(s); emit(); }, (e) => { console.warn(name, e); if (e.code === "permission-denied") say(text(e)); }));
 const ROOM = ["items", "closed", "shopping", "meals", "recipes", "plans", "dinners"];
+// 終わった食品と料理の記録は直近だけ読む（無料枠は1日5万件、家計簿と共用）。古い月は開いたときに足す
+const RECENT = 120 * 864e5;
+let past = 0;
+function watchPast() {
+  const byAt = (a, b) => (b.at || 0) - (a.at || 0);
+  watch("closed", query(col("items"), where("closedAt", ">=", past)), (s) => { S.closed = rows(s); autoMemo(); });
+  watch("meals", query(col("meals"), where("at", ">=", past)), (s) => { S.meals = rows(s).sort(byAt); });
+}
 let watching = null, imported = false, added = false;
 
 onAuthStateChanged(auth, (u) => {
@@ -105,11 +113,10 @@ function enter() {
     if (!f) return;
     const byAt = (k) => (a, b) => (b[k] || 0) - (a[k] || 0);
     watch("items", query(col("items"), where("status", "==", "active")), (s) => { S.items = rows(s).sort((a, b) => a.expiry.localeCompare(b.expiry)); S.sug ??= savedSuggest(); native?.stock(f.name, S.items.map(({ name, expiry, reserve }) => ({ name, expiry, reserve: !!reserve }))); autoMemo(); });
-    watch("closed", query(col("items"), where("closedAt", ">=", Date.now() - 400 * 864e5)), (s) => { S.closed = rows(s); autoMemo(); });
     watch("shopping", col("shopping"), (s) => { S.shopping = rows(s).sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0)); autoMemo(); });
-    watch("meals", query(col("meals"), where("at", ">=", Date.now() - 400 * 864e5)), (s) => { S.meals = rows(s).sort(byAt("at")); });
+    past = Date.now() - RECENT; watchPast();
     watch("recipes", col("recipes"), (s) => { S.recipes = rows(s).sort(byAt("savedAt")); });
-    watch("plans", col("plans"), (s) => { S.plans = rows(s).sort(byAt("at")); });
+    watch("plans", query(col("plans"), where("at", ">=", Date.now() - 30 * 864e5)), (s) => { S.plans = rows(s).sort(byAt("at")); });
     watch("dinners", query(col("dinners"), where("date", ">=", C.addDays(today(), -1))), (s) => { S.dinners = Object.fromEntries(rows(s).map((d) => [d.id, d])); });
   }
   importReceipts();
@@ -149,10 +156,12 @@ async function importReceipts() {
   if (imported || !f || !hid || !since) return;
   imported = true;
   try {
-    const [rs, marks] = await Promise.all([getDocs(query(collection(db, "households", hid, "receipts"), where("createdBy", "==", S.me.uid))), getDocs(col("receiptImports", f.id))]);
+    // 前に見た日の2週間前から（圏外で撮って遅れて届いた分のため）。使い始める前のレシートは入れない
+    const key = `receipts-${f.id}`, now = Date.now(), from = Math.max(since, memo.get(key, 0) - 14 * 864e5);
+    const [rs, marks] = await Promise.all([getDocs(query(collection(db, "households", hid, "receipts"), where("createdAt", ">=", from))), getDocs(query(col("receiptImports", f.id), where("importedAt", ">=", from)))]);
     const done = new Set(marks.docs.map((d) => d.id)); let n = 0, priced = 0;
     for (const r of rows(rs)) {
-      if (done.has(r.id) || (r.createdAt ?? 0) < since || typeof r.date !== "number") continue;
+      if (r.createdBy !== S.me.uid || done.has(r.id) || typeof r.date !== "number") continue;
       const pending = rows(await getDocs(query(col("items", f.id), where("pendingReceipt", "==", true)))).filter((x) => x.status === "active");
       const { matched, rest } = C.matchReceipt((r.items || []).filter((i) => i.category === "FOOD" && Number(i.price) > 0), pending);
       const list = C.receiptToItems({ ...r, items: rest, createdBy: S.me.uid }, { now: Date.now() }).map((i) => { const { expiry, matched: m } = D.expiryOf({ ...i, learn: f.learn }); return { ...i, expiry, matched: m, remaining: 1, pendingReceipt: false }; });
@@ -165,6 +174,7 @@ async function importReceipts() {
       });
       if (ok) { n += list.length; priced += matched.length; }
     }
+    if (!rs.metadata.fromCache && !marks.metadata.fromCache) memo.set(key, now);
     if (n || priced) say(`レシートから${n}品を入れました${priced ? `（${priced}品は値段だけ）` : ""}`);
   } catch (e) { console.warn("レシートの取り込み", e); }
 }
@@ -269,6 +279,9 @@ export const act = {
   },
   theme(v) { S.theme = v; memo.set("theme", v); emit(); },
 
+  /** 記録をさかのぼる：古い月を開いたときだけ、その前の月の頭から読む */
+  lookBack(ym) { const [y, m] = ym.split("-").map(Number), from = Date.UTC(y, m - 2, 1) - 9 * 36e5; if (from < past) { past = from; watchPast(); } },
+
   // ---- 在庫 ----
   add(list) {
     const b = writeBatch(db), ids = list.map((x) => { const r = doc(col("items")), { id, ...it } = x; b.set(r, it.addedAt ? it : newItem(it)); return r.id; }); send(b.commit());
@@ -365,6 +378,7 @@ export const act = {
     for (const [id, used] of Object.entries(uses)) { const it = S.items.find((i) => i.id === id); if (!it || !used) continue; was.push(it); const c = C.consume(it, used); b.update(ref("items", id), { remaining: c.remaining, status: c.status, closedAt: c.status === "used" ? now : null }); }
     const m = doc(col("meals")); b.set(m, { title: r.title, kind: r.kind || "", date: today(), photo: photo ? await shrink(photo, 480, 0.72) : null, again: {}, by: uid(), at: now }); send(b.commit());
     say(`「${r.title}」を記録しました`, () => { const u = writeBatch(db); u.delete(m); was.forEach((it) => u.update(ref("items", it.id), { remaining: it.remaining ?? 1, status: "active", closedAt: null })); send(u.commit()); });
+    return true;
   },
   again(m, on) { send(updateDoc(ref("meals", m.id), { [`again.${uid()}`]: on })); },
   dropMeal(m) { const { id, ...row } = m; send(deleteDoc(ref("meals", id))); say("記録を消しました", () => send(setDoc(ref("meals", id), row))); },

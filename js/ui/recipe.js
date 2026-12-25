@@ -82,5 +82,5 @@ export function Cooked({ r }) {
   return html`<${Sheet} title=${`${r.title}を作った`}><div class="stack" style="padding-bottom:12px">${list.length ? html`<p class="calm small">使った分だけ在庫を減らします。違うところを直してください。</p>` : html`<p class="calm small">在庫と合う材料はありませんでした。</p>`}
     ${list.map((i) => html`<div key=${i.id} class="row" style="gap:10px"><${Food} name=${i.name} w=${46} /><div class="grow"><b class="small">${i.name}</b><${Seg} label=${`${i.name}を使った量`} value=${uses[i.id]} pick=${(v) => setUses({ ...uses, [i.id]: v })} list=${[[0, "なし"], [0.25, "少し"], [0.5, "半分"], [1, "全部"]]} /></div></div>`)}
     ${url && html`<img src=${url} alt="料理の写真" style="width:100%;max-height:200px;object-fit:cover;border-radius:8px" />`}<${Pick} cls="cta line" onPick=${(f) => { setFile(f); setUrl(URL.createObjectURL(f)); }}><${Icon} n="camera" s=${24} />${file ? "写真を選び直す" : "料理の写真を付ける"}</${Pick}>
-    <button class="cta" onClick=${() => { act.cooked(r, uses, file); close(2); }}>記録する</button></div></${Sheet}>`;
+    <button class="cta" onClick=${() => run("記録しています", () => act.cooked(r, uses, file)).then((ok) => ok && close(2))}>記録する</button></div></${Sheet}>`;
 }

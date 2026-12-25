@@ -30,6 +30,11 @@ if (!window.__nofridge) {
 }
 const rc = (d, items, by = "u1") => set(`households/h1/receipts/r${d}${by}`, { date: now - d * DAY, createdAt: now - d * DAY, createdBy: by, store: "スーパー", items: items.map(([name, price, category]) => ({ name, price, category })) });
 rc(88, [["ｴﾘｴｰﾙ ﾄｲﾚｯﾄ 12R", 598, "DAILY"]], "u2"); rc(58, [["トイレットペーパー", 598, "DAILY"]], "u2"); rc(29, [["エリエール トイレット", 598, "DAILY"]], "u2");
+if (window.__old) { // 半年以上前の記録と、前に取り込んだレシート
+  set("fridges/f1/items/old", { ...db.get("fridges/f1/items/i001"), name: "すいか", status: "used", closedAt: now - 200 * DAY, addedAt: now - 205 * DAY });
+  set("fridges/f1/meals/old", { title: "冷やし中華", date: ymd(-200), photo: null, again: {}, by: "u1", at: now - 200 * DAY });
+  rc(40, [["キャベツ", 158, "FOOD"]]); set("fridges/f1/receiptImports/r40u1", { importedAt: now - 40 * DAY, by: "u1" });
+}
 if (window.__receipt) rc(0.2, [["ｷｬﾍﾞﾂ", 158, "FOOD"], ["ハム", 298, "FOOD"], ["洗剤", 300, "DAILY"]]);
 set("households/h1/budgets/2026-01", { categories: { FOOD: 40000 } });
 const RC = { recipes: [{ title: "鶏むね肉とほうれん草のクリーム煮", kind: "stew", minutes: 25, servings: 2, ingredients: [["鶏むね肉", "1枚"], ["ほうれん草", "1/2束"], ["牛乳", "200ml"], ["バター", "15g"], ["小麦粉", "大さじ2"]].map(([name, amount]) => ({ name, amount })), steps: ["1. 鶏むね肉を一口大に切る", "2. フライパンにバターを溶かし、中火で5分焼く", "3. 牛乳を加え、弱火で10分煮る"] }, { title: "鮭としめじのホイル焼き", kind: "foil", minutes: 20, servings: 2, ingredients: [{ name: "鮭", amount: "2切れ" }, { name: "しめじ", amount: "1袋" }], steps: ["包む", "フライパンで15分蒸し焼きにする"] }, { title: "ウインナーときゅうりのサラダ", kind: "salad", minutes: 10, servings: 2, ingredients: [{ name: "ウインナー", amount: "4本" }, { name: "きゅうり", amount: "1本" }], steps: ["切って混ぜる"] }] };

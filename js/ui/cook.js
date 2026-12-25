@@ -1,6 +1,6 @@
 // 料理中モード：1手順ずつ大きく、タイマー、画面を消さない
 import { html, useEffect, useState } from "../vendor/htm-preact.js";
-import { D } from "../store.js";
+import { D, emit } from "../store.js";
 import { swap } from "./route.js";
 import { Full, Icon, useAwake } from "./parts.js";
 
@@ -17,15 +17,23 @@ function beep() {
 }
 export const clock = (sec) => { const s = Math.max(0, Math.ceil(sec)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`; };
 
+export const timerCount = () => timers.length;
+const save = (l) => { timers = l; keep(); emit(); };
+/** 動いているタイマー。料理中の画面を閉じても、アプリを開いていれば見えて鳴る */
+export function Timers({ cls = "", note }) {
+  const [, tick] = useState(0), now = Date.now();
+  useEffect(() => { let n = 0; const id = setInterval(() => { if (!timers.length) return; tick((x) => x + 1); if (timers.some((t) => t.end <= Date.now()) && n++ % 8 === 0) beep(); }, 250); return () => clearInterval(id); }, []);
+  return html`<div class=${`timers ${cls}`}>${timers.map((t) => { const left = (t.end - now) / 1000, over = left <= 0; return html`<div key=${t.id} class=${`timer ${over ? "ring" : ""}`} role=${over ? "alert" : undefined}><span class="grow">手順${t.step}の${t.label}</span>${over ? html`<span>できました</span>` : html`<strong>${clock(left)}</strong>`}${!over && html`<button class="mini" onClick=${() => save(timers.map((x) => (x.id === t.id ? { ...x, end: x.end + 6e4 } : x)))}>＋1分</button>`}<button class="ico" aria-label=${over ? "音を止める" : "タイマーをやめる"} onClick=${() => save(timers.filter((x) => x.id !== t.id))}><${Icon} n="close" s=${22} /></button></div>`; })}${note && timers.length > 0 && html`<p class="calm small">ほかのアプリを開いている間は鳴りません</p>`}</div>`;
+}
+
 export function Cook({ r }) {
-  const [i, setI] = useState(0), [list, setList] = useState(false), [, tick] = useState(0), steps = r.steps, now = Date.now(), save = (l) => { timers = l; keep(); tick((n) => n + 1); };
+  const [i, setI] = useState(0), [list, setList] = useState(false), steps = r.steps;
   useAwake(true);
-  useEffect(() => { let n = 0; const id = setInterval(() => { tick((x) => x + 1); if (timers.some((t) => t.end <= Date.now()) && n++ % 8 === 0) beep(); }, 250); return () => clearInterval(id); }, []);
   const start = (t) => { wake(); save([...timers, { id: Date.now(), label: t.label, step: i + 1, sec: t.sec, end: Date.now() + t.sec * 1000 }]); }, found = D.stepTimers(steps[i]);
   return html`<${Full} title=${r.title} cls="cook" right=${html`<button class="done" style="padding:0 12px" aria-pressed=${String(list)} onClick=${() => setList(!list)}>${list ? "手順" : "材料"}</button>`}>
     <div class="pips" role="img" aria-label=${`${steps.length}手順のうち${i + 1}番目`}>${steps.map((_, k) => html`<i class=${k <= i ? "on" : ""} />`)}</div>
     ${list ? html`<ul class="ing" style="flex:1;padding:8px 24px;overflow:auto">${(r.ingredients || []).map((g) => html`<li style="font-size:18px"><b>${g.name}</b><span>${g.amount}</span></li>`)}</ul>`
       : html`<div class=${`now ${steps[i].length > 60 ? "long" : ""}`} aria-live="polite"><p class="calm" style="font-size:16px">手順 ${i + 1}／${steps.length}</p><p>${steps[i]}</p>${found.length > 0 && html`<div class="chips" style="padding-top:18px">${found.map((t) => html`<button class="cta slim line" style="width:auto;padding:0 18px" onClick=${() => start(t)}><${Icon} n="clock" s=${22} />${t.label}をはかる</button>`)}</div>`}</div>`}
-    <div class="stack" style="padding:0 20px;gap:8px">${timers.map((t) => { const left = (t.end - now) / 1000, over = left <= 0; return html`<div key=${t.id} class=${`timer ${over ? "ring" : ""}`} role=${over ? "alert" : undefined}><span class="grow">手順${t.step}の${t.label}</span>${over ? html`<span>できました</span>` : html`<strong>${clock(left)}</strong>`}${!over && html`<button class="mini" onClick=${() => save(timers.map((x) => (x.id === t.id ? { ...x, end: x.end + 6e4 } : x)))}>＋1分</button>`}<button class="ico" aria-label=${over ? "音を止める" : "タイマーをやめる"} onClick=${() => save(timers.filter((x) => x.id !== t.id))}><${Icon} n="close" s=${22} /></button></div>`; })}</div>
+    <${Timers} note />
     <div class="turn"><button class="cta line" disabled=${i === 0} onClick=${() => { setI(i - 1); setList(false); }}>前へ</button>${i < steps.length - 1 ? html`<button class="cta" onClick=${() => { setI(i + 1); setList(false); }}>次へ</button>` : html`<button class="cta" onClick=${() => { save([]); swap("cooked", { r }); }}>できた</button>`}</div></${Full}>`;
 }
