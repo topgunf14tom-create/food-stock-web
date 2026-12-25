@@ -2,7 +2,7 @@
 import { html, useState } from "../vendor/htm-preact.js";
 import { S, act, current, dinner, members, nameOf, run, today, C, D } from "../store.js";
 import { close, open, swap } from "./route.js";
-import { Chips, Dish, Food, Full, Head, Icon, Pick, Seg, Sheet, Shot, dishView, md, tone, wd } from "./parts.js";
+import { Chips, Dish, Food, Full, Head, Icon, Pick, Seg, Sheet, Shot, dishView, enter, md, tone, wd } from "./parts.js";
 
 const TABS = [["useup", "使い切り"], ["dish", "作りたい物"], ["week", "1週間"], ["book", "レシピ帳"]], CONDS = ["15分以内", "レンジだけ", "洗い物少なめ"];
 let last = "useup"; // ほかの画面から戻ったときに同じところを開く
@@ -35,7 +35,7 @@ function Useup({ tabs }) {
 }
 function Want() {
   const [dish, setDish] = useState(S.rq.dish), go = () => { if (!dish.trim()) return; S.rq.dish = dish; think("dish").then((g) => { if (g) open("dish", { r: g.list[0] }); }); };
-  return html`<div class="txt stack" style="padding-top:18px"><h2>作りたい料理は？</h2><input class="field" placeholder="例：肉じゃが" enterkeyhint="go" value=${dish} onInput=${(e) => setDish(e.target.value)} onKeyDown=${(e) => e.key === "Enter" && !e.isComposing && go()} /><${Conds} /><button class="cta" disabled=${!dish.trim()} onClick=${go}>作り方と足りない物を調べる</button>
+  return html`<div class="txt stack" style="padding-top:18px"><h2>作りたい料理は？</h2><input class="field" placeholder="例：肉じゃが" enterkeyhint="go" value=${dish} onInput=${(e) => setDish(e.target.value)} onKeyDown=${(e) => enter(e) && go()} /><${Conds} /><button class="cta" disabled=${!dish.trim()} onClick=${go}>作り方と足りない物を調べる</button>
     <div class="stack" style="border-top:1px solid var(--line);padding-top:18px;margin-top:6px"><h2 style="font-size:19px">スクショや写真のレシピ</h2><p class="calm small" style="margin-top:-8px">SNSのスクショ、本や箱の裏のレシピを読み取り、足りない物を買い物メモに書きます。長いレシピは4枚まで一緒に選べます。</p><${Pick} multiple cls="cta line" onPick=${readShots}><${Icon} n="camera" s=${24} />画像を選ぶ</${Pick}></div></div>`;
 }
 function Week() {

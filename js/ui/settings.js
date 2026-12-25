@@ -2,7 +2,7 @@
 import { html, useState } from "../vendor/htm-preact.js";
 import { S, act, current, members, nameOf, native, run, C } from "../store.js";
 import { close } from "./route.js";
-import { Chips, Full, Seg, Step } from "./parts.js";
+import { Chips, Full, Seg, Step, enter } from "./parts.js";
 import { reserveOf } from "./stock.js";
 
 const PANTRY = "塩,こしょう,砂糖,醤油,味噌,みりん,酒,酢,サラダ油,ごま油,オリーブオイル,バター,小麦粉,片栗粉,めんつゆ,顆粒だし,コンソメ,鶏ガラスープの素,ケチャップ,マヨネーズ,ウスターソース,オイスターソース,豆板醤,ポン酢,カレー粉,にんにくチューブ,しょうがチューブ,わさび,からし,七味".split(",");
@@ -12,7 +12,7 @@ function Pickup({ field, base, place }) {
   const [v, setV] = useState(""), mine = current()[field] || [], list = [...base, ...mine.filter((x) => !base.includes(x))], put = () => { if (v.trim()) act.tag(field, v, true); setV(""); };
   return html`<${Chips} label=${place} list=${list} on=${(x) => mine.includes(x)} pick=${(x) => act.tag(field, x, !mine.includes(x))} /><${Write} v=${v} setV=${setV} put=${put} place=${place} />`;
 }
-const Write = ({ v, setV, put, place }) => html`<div class="row" style="gap:8px"><input class="field" placeholder=${place} value=${v} onInput=${(e) => setV(e.target.value)} onKeyDown=${(e) => e.key === "Enter" && !e.isComposing && put()} /><button class="cta slim" style="width:auto;flex:none" disabled=${!v.trim()} onClick=${put}>足す</button></div>`;
+const Write = ({ v, setV, put, place }) => html`<div class="row" style="gap:8px"><input class="field" placeholder=${place} value=${v} onInput=${(e) => setV(e.target.value)} onKeyDown=${(e) => enter(e) && put()} /><button class="cta slim" style="width:auto;flex:none" disabled=${!v.trim()} onClick=${put}>足す</button></div>`;
 function Tags({ list, drop, put, place }) {
   const [v, setV] = useState("");
   return html`${list.length > 0 && html`<div class="chips">${list.map((x) => html`<button class="chip" aria-label=${`${x}を外す`} onClick=${() => drop(x)}>${x}　×</button>`)}</div>`}<${Write} v=${v} setV=${setV} place=${place} put=${() => { if (v.trim()) put(v.trim()); setV(""); }} />`;

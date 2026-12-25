@@ -13,6 +13,8 @@ def pick(p,b,k=1):
         from PIL import Image; Image.new('RGB',(60,40),'#ccc').save(f)
     with p.expect_file_chooser() as fc: b.click()
     fc.value.set_files([str(f)]*k)
+def hit(p,sel): # その場所を押したら、本当にその部品に当たるか（上に何か重なっていないか）
+    return p.evaluate("(s)=>{const e=document.querySelector(s);e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return e.contains(h)}",sel)
 with sync_playwright() as pw:
     # ---- 在庫 ----
     a=App(pw); p=a.p; d=lambda k:p.evaluate(YMD,k)
@@ -34,6 +36,7 @@ with sync_playwright() as pw:
     # ---- 買い物 ----
     a=App(pw); p=a.p; a.tab('買い物'); w=p.get_by_placeholder('買う物を書く'); w.fill('りんご、食器用洗剤、シャンプー'); w.press('Enter'); p.wait_for_timeout(200); ok(a.find('fridges/f1/shopping','りんご')[0]['kind']=='food' and a.find('fridges/f1/shopping','シャンプー')[0]['kind']=='daily' and len(a.find('fridges/f1/shopping','食器用洗剤'))==1,'読点で区切って書ける。日用品を分け、同じ物は増やさない')
     ok(a.find('fridges/f1/shopping','トイレットペーパー')[0]['reason']=='daily','家計簿の日用品から切れそうな物を書く')
+    w.fill('みかん'); w.press('Enter'); p.wait_for_timeout(200); ok(p.locator('.toast').count()==1 and hit(p,'.mode button') and hit(p,'.write input'),'書いたあとのお知らせが、ボタンと入力欄を隠さない'); a.tap('元に戻す')
     a.tap('りんごを買った'); a.tap('シャンプーを買った'); ok('食品2品' in p.locator('.mode').inner_text(),'終えるボタンに品数が出る'); a.tap('買い物を終える'); p.wait_for_timeout(200); g=get('りんご'); ok(g['pendingReceipt'] and g['source']=='shopping' and len(a.find('fridges/f1/items','玉ねぎ'))>=2 and not a.find('fridges/f1/items','シャンプー') and not a.find('fridges/f1/shopping','シャンプー'),'終えると食品だけ在庫に入る'); a.tap('元に戻す'); ok(not a.find('fridges/f1/items','りんご') and a.find('fridges/f1/shopping','りんご'),'買い物を元に戻せる')
     p.locator('.line .t',has_text='トイレットペーパー').click(); a.tap('消す',exact=True); s=a.db('fridges/f1')['snooze']; ok(list(s.values())==[d(7)],f'消した物は7日間書かない {s}'); errs(a,'買い物')
     # ---- レシピ ----
@@ -54,8 +57,7 @@ with sync_playwright() as pw:
     a=App(pw,'window.__nologin=1'); p=a.p; p.get_by_placeholder('メールアドレス').fill('a@b.c'); p.get_by_placeholder('パスワード').fill('ng'); a.tap('ログイン'); p.wait_for_timeout(300); ok('違います' in p.locator('.toast').inner_text(),'違うパスワードを知らせる'); p.get_by_placeholder('パスワード').fill('ok'); a.tap('ログイン'); p.wait_for_selector('.nav'); errs(a,'ログイン')
     # ---- タイマーは料理中の画面の外でも ----
     a=App(pw); p=a.p; a.tab('レシピ'); a.tap('レシピ帳'); p.locator('.card',has_text='ホットケーキ').click(); p.wait_for_timeout(150); a.tap('作りながら見る'); a.tap('次へ'); a.tap('3分をはかる'); ok(p.locator('.timer').count()==1,'料理中の画面にタイマーは1つ'); p.go_back(); p.wait_for_timeout(200); ok(p.locator('.timer').count()==1,'作り方に戻ってもタイマーが見える'); p.go_back(); p.wait_for_timeout(200); a.tab('在庫'); ok(p.locator('.timer').count()==1 and '手順2' in p.locator('.timer').inner_text(),'在庫の画面でもタイマーが見える')
-    def hit(sel): return p.evaluate("(s)=>{const e=document.querySelector(s);e.scrollIntoView({block:'end'});const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return e.contains(h)}",sel)
-    p.wait_for_selector('.toast',state='detached'); a.tab('買い物'); ok(hit('.mode button'),'タイマーが「買い物を終える」を隠さない'); a.tab('在庫'); p.evaluate('scrollTo(0,0)'); p.locator('.food').first.click(); p.wait_for_timeout(300); ok(hit('.sheet .more .chip'),'タイマーが板の下のボタンを隠さない'); p.go_back(); p.wait_for_timeout(200)
+    p.wait_for_selector('.toast',state='detached'); a.tab('買い物'); ok(hit(p,'.mode button'),'タイマーが「買い物を終える」を隠さない'); a.tab('在庫'); p.evaluate('scrollTo(0,0)'); p.locator('.food').first.click(); p.wait_for_timeout(300); ok(hit(p,'.sheet .more .chip'),'タイマーが板の下のボタンを隠さない'); p.go_back(); p.wait_for_timeout(200)
     p.evaluate("()=>{const t=JSON.parse(localStorage.timers); t[0].end=Date.now()+900; localStorage.timers=JSON.stringify(t)}"); p.reload(); p.wait_for_selector('.nav'); p.wait_for_timeout(1500); ok(p.locator('.timer.ring').count()==1,'開き直しても時間になれば知らせる'); [b.click() for b in p.get_by_role('button',name='音を止める').all()]; p.wait_for_timeout(150); ok(p.locator('.timer').count()==0,'音を止めると消える'); errs(a,'タイマー')
     # ---- 写真が読めないとき ----
     a=App(pw); p=a.p; a.tab('レシピ'); a.tap('レシピ帳'); p.locator('.card',has_text='ホットケーキ').click(); p.wait_for_timeout(150); a.tap('作った',exact=True); (OUT/'_bad.png').write_bytes(b'broken')
@@ -69,6 +71,12 @@ with sync_playwright() as pw:
         if f"{int(m[5:])}月は" in p.locator('.page').inner_text(): break
         a.tap('前の月'); p.wait_for_timeout(120)
     t=p.locator('.page').inner_text(); ok(f"{int(m[5:])}月は1品" in t and '冷やし中華' in t,f'古い月を開くと、その月の記録を読む {t[:80]!r}'); errs(a,'読む量')
+    # ---- iPhone のくせ：変換を決める Enter は key=Enter・keyCode=229 で届く（isComposing は false）。16px より小さい欄は画面が勝手に拡大する ----
+    IME="(e)=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,bubbles:true}))"; SMALL="()=>[...document.querySelectorAll('input:not([hidden]),select,textarea')].filter(e=>parseFloat(getComputedStyle(e).fontSize)<16).map(e=>(e.getAttribute('aria-label')||e.placeholder||e.type))"; small=[]
+    a=App(pw); p=a.p; a.tab('買い物'); w=p.get_by_placeholder('買う物を書く'); w.fill('りんg'); w.evaluate(IME); p.wait_for_timeout(200); ok(w.input_value()=='りんg' and not a.find('fridges/f1/shopping','りんg'),'変換を決める Enter では書き込まない（買い物）'); w.fill(''); small+=p.evaluate(SMALL)
+    p.locator('.nav .add').click(); w=p.get_by_placeholder('品名を書いて入れる'); w.fill('ぶろっこりー'); w.evaluate(IME); p.wait_for_timeout(200); ok(w.input_value()=='ぶろっこりー' and not a.find('fridges/f1/items','ぶろっこりー'),'変換を決める Enter では書き込まない（入れる）'); small+=p.evaluate(SMALL); p.go_back(); p.wait_for_timeout(200)
+    a.tab('在庫'); p.locator('.food').first.click(); p.wait_for_timeout(200); a.tap('名前・置き場所を直す'); small+=p.evaluate(SMALL); p.go_back(); p.wait_for_timeout(200); p.get_by_role('button',name='設定').click(); p.wait_for_timeout(200); w=p.get_by_placeholder('例：卵'); w.fill('なっとう'); w.evaluate(IME); p.wait_for_timeout(200); ok(w.input_value()=='なっとう','変換を決める Enter では足さない（設定）'); small+=p.evaluate(SMALL); p.go_back(); p.wait_for_timeout(200)
+    p.locator('.nav .add').click(); pick(p,p.get_by_role('button',name='期限をまとめて撮る')); p.wait_for_selector('text=読み取った物'); small+=p.evaluate(SMALL); ok(not small,f'入力欄はすべて16px以上 {small}'); errs(a,'iPhone のくせ')
     # ---- ほかの人が先に消した ----
-    a=App(pw); p=a.p; item2=p.locator('.food[aria-label^="キムチ "]').first; item2.click(); p.wait_for_selector('.sheet'); p.evaluate("()=>{const k=[...window.__db].find(([k,v])=>v.name==='キムチ'&&v.status==='active')[0]; window.__db.delete(k)}"); p.evaluate("async()=>{const m=await import('https://www.gstatic.com/__fake.js'); await m.setDoc({path:'x/y'},{a:1})}"); p.wait_for_timeout(300); ok('もうありません' in p.locator('.sheet').inner_text(),'開いている間に消えても落ちない'); errs(a,'同時')
+    a=App(pw); p=a.p; item2=p.locator('.food[aria-label^="キムチ "]').first; item2.click(); p.wait_for_selector('.sheet'); p.evaluate("()=>{const k=[...window.__db].find(([k,v])=>v.name==='キムチ'&&v.status==='active')[0]; window.__db.delete(k)}"); p.evaluate("async()=>{const m=await import('/__fake.js'); await m.setDoc({path:'x/y'},{a:1})}"); p.wait_for_timeout(300); ok('もうありません' in p.locator('.sheet').inner_text(),'開いている間に消えても落ちない'); errs(a,'同時')
 print(f'{n-len(bad)}/{n} 成功'); sys.exit(1 if bad else 0)

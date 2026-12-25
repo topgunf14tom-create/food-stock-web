@@ -3,7 +3,7 @@ import { html, useState } from "../vendor/htm-preact.js";
 import { S, act, current, members, run, say, today, dinner, C, D } from "../store.js";
 import { foodPic } from "../pictures.js";
 import { close, open, swap } from "./route.js";
-import { Chips, Dial, Food, Full, Icon, Pick, PLACE, Seg, Sheet, Step, Tools, md, tone } from "./parts.js";
+import { Chips, Dial, Food, Full, Icon, Pick, PLACE, Seg, Sheet, Step, Tools, enter, md, tone } from "./parts.js";
 
 const chunk = (l, n) => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, i * n + n));
 const DIM = [1, 0.9, 0.78, 0.7]; // 夜は下の棚ほど暗い
@@ -74,7 +74,7 @@ export function Item({ id, day }) {
 function Edit({ it }) {
   const [name, setName] = useState(it.name), save = () => { const n = name.trim(); if (n && n !== it.name) act.patch(it, { name: n, matched: C.computeExpiry({ name: n, baseDate: it.baseDate, storage: it.storage, opened: false }).matched }); };
   const at = it.reserve ? "reserve" : it.storage;
-  return html`<div class="stack" style="padding:14px 0 6px"><input class="field" aria-label="品名" value=${name} onInput=${(e) => setName(e.target.value)} onBlur=${save} onKeyDown=${(e) => e.key === "Enter" && e.target.blur()} />
+  return html`<div class="stack" style="padding:14px 0 6px"><input class="field" aria-label="品名" value=${name} onInput=${(e) => setName(e.target.value)} onBlur=${save} onKeyDown=${(e) => enter(e) && e.target.blur()} />
     <${Seg} label="置き場所" value=${at} list=${[["fridge", "冷蔵"], ["freezer", "冷凍"], ["pantry", "常温"], ["reserve", "備蓄"]]} pick=${(v) => { if (v === at) return; if (v === "reserve") { const g = D.reserveGuess(it.name); act.patch(it, { reserve: true, storage: "pantry", reserveKind: g.kind, per: g.per, qty: it.qty ?? 1 }); say(`${it.name}を備蓄の棚へ`); } else { if (it.reserve) act.patch(it, { reserve: false }); act.move({ ...it, reserve: false }, v); } }} />
     ${it.reserve && html`<${Kind} v=${it} set=${(p) => act.patch(it, p)} />`}</div>`;
 }
@@ -98,9 +98,9 @@ export function Add({ storage, reserve: rs = false }) {
     <${Pick} capture onPick=${dates}><${Icon} n="date" />期限をまとめて撮る</${Pick}>
     <p class="calm small" style="margin-top:-6px">食品を並べて、印字の期限が写るように1枚。品名と日付を読み取ります。</p>
     <button class="cta line" onClick=${() => swap("shoot")}><${Icon} n="camera" s=${24} />冷蔵庫の中を撮って見くらべる</button>
-    <div class="stack" style="padding-top:14px;border-top:1px solid var(--line)"><input class="field" placeholder="品名を書いて入れる" enterkeyhint="done" value=${name} onInput=${(x) => setName(x.target.value)} onKeyDown=${(x) => x.key === "Enter" && !x.isComposing && put()} />
+    <div class="stack" style="padding-top:14px;border-top:1px solid var(--line)"><input class="field" placeholder="品名を書いて入れる" enterkeyhint="done" value=${name} onInput=${(x) => setName(x.target.value)} onKeyDown=${(x) => enter(x) && put()} />
       ${n ? html`<${Seg} label="置き場所" value=${place} pick=${setAt} list=${[["fridge", "冷蔵"], ["freezer", "冷凍"], ["pantry", "常温"], ["reserve", "備蓄"]]} />
-        <label class="row" style="gap:10px"><b class="grow">期限</b><input class="field" type="date" style="width:auto;min-height:44px;font-size:15.5px" value=${date || e.expiry} onChange=${(x) => setDate(x.target.value || null)} /></label>${!date && html`<p class="calm small" style="margin-top:-8px">${e.learned ? "いつもの日数で決めました" : e.matched ? "目安の日数で決めました" : "目安がない食品です。日付を確かめてください"}</p>`}
+        <label class="row" style="gap:10px"><b class="grow">期限</b><input class="field" type="date" style="width:auto;min-height:44px;font-size:16px" value=${date || e.expiry} onChange=${(x) => setDate(x.target.value || null)} /></label>${!date && html`<p class="calm small" style="margin-top:-8px">${e.learned ? "いつもの日数で決めました" : e.matched ? "目安の日数で決めました" : "目安がない食品です。日付を確かめてください"}</p>`}
         ${res && html`<div class="row"><b class="grow">数</b><${Step} value=${qty} min=${1} set=${setQty} /></div>`}<button class="cta" onClick=${put}>${n}を入れる</button>`
       : list.length > 0 && html`<p class="small"><b>よく入れる物</b></p><div class="row" style="gap:4px;overflow-x:auto;margin:-6px -20px 0;padding:0 16px 6px;scrollbar-width:none">${list.map((x) => html`<button key=${x} style="flex:none;width:84px;text-align:center" onClick=${() => act.add([{ name: x, storage: rs ? "pantry" : storage || C.defaultStorage(x), reserve: rs, source: "manual" }])}><span style="display:grid;place-items:center"><${Food} name=${x} w=${66} /></span><span class="nm">${x}</span></button>`)}</div>`}</div></div></${Sheet}>`;
 }
@@ -118,7 +118,7 @@ export function Check({ list, missing = [], from, same = 0 }) {
     ${rows.length > 0 && html`<p class="calm small">${from === "date" ? "" : "日付は目安です。"}違うところを直してから入れてください。</p>`}
     ${rows.map((r) => { const guess = D.expiryOf({ name: r.name || "?", baseDate: t, storage: r.storage, learn: current().learn }).expiry, d = r.date ? C.daysLeft(r.date, t) : 0;
       return html`<div key=${r.k} class="row" style="gap:10px;border-bottom:1px solid var(--line);padding-bottom:12px;align-items:flex-start"><${Food} name=${r.name} w=${58} /><div class="grow stack" style="gap:7px"><input class="field" aria-label="品名" style="min-height:44px" value=${r.name} onInput=${(e) => set(r.k, { name: e.target.value })} />
-        <div class="row" style="gap:8px"><input class="field" type="date" aria-label="期限" style="min-height:44px;font-size:15px;padding:0 10px" value=${r.date || guess} onChange=${(e) => set(r.k, { date: e.target.value || null })} /><select class="field" aria-label="置き場所" style="min-height:44px;font-size:15px;width:104px;flex:none" value=${r.reserve ? "reserve" : r.storage} onChange=${(e) => set(r.k, e.target.value === "reserve" ? { reserve: true, storage: "pantry" } : { reserve: false, storage: e.target.value })}>${[["fridge", "冷蔵"], ["freezer", "冷凍"], ["pantry", "常温"], ["reserve", "備蓄"]].map(([v, l]) => html`<option value=${v} selected=${v === (r.reserve ? "reserve" : r.storage)}>${l}</option>`)}</select></div>
+        <div class="row" style="gap:8px"><input class="field" type="date" aria-label="期限" style="min-height:44px;font-size:16px;padding:0 8px" value=${r.date || guess} onChange=${(e) => set(r.k, { date: e.target.value || null })} /><select class="field" aria-label="置き場所" style="min-height:44px;font-size:16px;width:92px;padding-left:10px;flex:none" value=${r.reserve ? "reserve" : r.storage} onChange=${(e) => set(r.k, e.target.value === "reserve" ? { reserve: true, storage: "pantry" } : { reserve: false, storage: e.target.value })}>${[["fridge", "冷蔵"], ["freezer", "冷凍"], ["pantry", "常温"], ["reserve", "備蓄"]].map(([v, l]) => html`<option value=${v} selected=${v === (r.reserve ? "reserve" : r.storage)}>${l}</option>`)}</select></div>
         ${!r.date ? from === "date" && html`<span class="small warm"><b>期限が読めませんでした。目安の日付です</b></span>` : d < 0 ? html`<span class="small red"><b>もう過ぎた日付です。確かめてください</b></span>` : d > 1100 ? html`<span class="small warm"><b>3年より先の日付です。確かめてください</b></span>` : ""}</div>
         <button class="ico" aria-label=${`${r.name}を入れない`} onClick=${() => setRows(rows.filter((x) => x.k !== r.k))}><${Icon} n="close" s=${22} /></button></div>`; })}
     ${missing.length > 0 && html`<div class="stack"><h2 style="font-size:17px">写っていなかった物</h2><p class="calm small" style="margin-top:-8px">使い切った物があれば選んでください。</p><${Chips} label="使い切った物" list=${missing.map((m) => [m.id, m.name])} on=${(v) => gone.includes(v)} pick=${(v) => setGone(gone.includes(v) ? gone.filter((x) => x !== v) : [...gone, v])} /></div>`}

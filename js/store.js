@@ -1,13 +1,13 @@
 // データの出し入れ。Firebase に触るのはこのファイルだけ。画面は S を読み、act を呼ぶ
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+import { initializeApp } from "./vendor/firebase/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "./vendor/firebase/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, getDocs,
   setDoc, updateDoc, deleteDoc, writeBatch, runTransaction, arrayUnion, arrayRemove, FieldPath,
-} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js";
-import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js";
-import { getMessaging, getToken, isSupported } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging.js";
+} from "./vendor/firebase/firebase-firestore.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "./vendor/firebase/firebase-app-check.js";
+import { getAI, getGenerativeModel, GoogleAIBackend } from "./vendor/firebase/firebase-ai.js";
+import { getMessaging, getToken, isSupported } from "./vendor/firebase/firebase-messaging.js";
 import { firebaseConfig, recaptchaSiteKey, vapidKey } from "./config.js";
 import * as C from "./core.js";
 import * as D from "./core3.js";

@@ -6,7 +6,7 @@ import { join } from "node:path";
 const ROOT = new URL("..", import.meta.url).pathname, SW = "firebase-messaging-sw.js";
 const walk = (d) => readdirSync(join(ROOT, d)).sort().flatMap((f) => { const p = `${d}/${f}`; return statSync(join(ROOT, p)).isDirectory() ? walk(p) : [p]; });
 /** 画面を出すのに要るファイル。食品と料理の絵は、使ったときに置く */
-export const shellFiles = () => ["index.html", "shelf_life.json", "manifest.webmanifest", ...walk("css"), ...walk("js"), ...walk("icons"), ...walk("img/p")];
+export const shellFiles = () => ["index.html", "shelf_life.json", "manifest.webmanifest", ...walk("css"), ...walk("js").filter((f) => f.endsWith(".js")), ...walk("icons"), ...walk("img/p")];
 const swBody = () => readFileSync(join(ROOT, SW), "utf8").replace(/^const SHELL = .*$/m, "").replace(/^const PICS = .*$/m, "").replace(/^const VERSION = .*$/m, "");
 const hash = (files) => { const h = createHash("sha256"); files.forEach((f) => h.update(f).update(readFileSync(join(ROOT, f)))); return h; };
 export const picsVersion = () => hash([...walk("img/f"), ...walk("img/d")]).digest("hex").slice(0, 8);

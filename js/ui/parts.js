@@ -56,6 +56,9 @@ export function Dish({ r, big }) {
 }
 export const Shot = ({ r }) => html`<span class="shot"><${Dish} r=${r} /></span>`;
 
+/** 決定の Enter か。日本語の変換を決める Enter は数えない（iPhone では isComposing が false のまま keyCode 229 で届く） */
+export const enter = (e) => e.key === "Enter" && !e.isComposing && e.keyCode !== 229;
+
 // ---- 帯・板 ----
 export function Lamp() {
   const night = isNight();

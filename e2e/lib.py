@@ -15,14 +15,14 @@ def css():
 FCSS=css() if os.path.isdir(FONTS) else ''
 def route(r):
     u=r.request.url
+    if '/vendor/firebase/' in u: return r.fulfill(status=200,content_type='text/javascript',body=fake if not hasattr(route,'mod') else route.mod,headers={'Access-Control-Allow-Origin':'*'})
     if u.startswith(BASE): return r.continue_()
-    if 'firebasejs' in u: return r.fulfill(status=200,content_type='text/javascript',body=fake if not hasattr(route,'mod') else route.mod,headers={'Access-Control-Allow-Origin':'*'})
     if 'fonts.googleapis.com' in u: return r.fulfill(status=200,content_type='text/css',body=FCSS)
     m=re.match(r'https://fonts\.gstatic\.com/local/([\w-]+)/(.+)$',u)
     if m: return r.fulfill(status=200,path=f'{FONTS}/{m[1]}/files/{m[2]}',headers={'Access-Control-Allow-Origin':'*'})
     if 'open-meteo' in u: return r.fulfill(status=200,content_type='application/json',body='{"daily":{"temperature_2m_max":[8],"precipitation_sum":[0]}}')
     return r.abort()
-# SDK は6つの住所に分かれているが、中身は1つにする
+# SDK は6つのファイルに分かれているが、中身は1つの偽物にする
 route.mod='export * from "/__fake.js";'
 class App:
     def __init__(s,pw,flags='',w=390,h=844,scale=2,dark=False,offline=False):
