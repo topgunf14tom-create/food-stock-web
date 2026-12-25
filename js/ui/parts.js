@@ -1,6 +1,6 @@
 // 部品：食品の絵・料理の絵・アイコン・板・ダイヤル
 import { html, useEffect, useRef, useState } from "../vendor/htm-preact.js";
-import { S, act, C, D, today, emit } from "../store.js";
+import { S, act, C, D, today, emit, native } from "../store.js";
 import { foodPic, dishPic } from "../pictures.js";
 import { close, open } from "./route.js";
 
@@ -112,9 +112,9 @@ export function Heart({ who, name, on, onClick }) {
 export function useAwake(on) {
   useEffect(() => {
     if (!on) return undefined;
-    let lock = null, live = true; const app = window.FoodStockApp;
+    let lock = null, live = true;
     const get = () => { if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").then((l) => { if (live) lock = l; else l.release(); }).catch(() => {}); };
-    app?.keepScreenOn?.(true); get(); document.addEventListener("visibilitychange", get);
-    return () => { live = false; lock?.release(); app?.keepScreenOn?.(false); document.removeEventListener("visibilitychange", get); };
+    native?.keepScreenOn(true); get(); document.addEventListener("visibilitychange", get);
+    return () => { live = false; lock?.release(); native?.keepScreenOn(false); document.removeEventListener("visibilitychange", get); };
   }, [on]);
 }

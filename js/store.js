@@ -23,8 +23,14 @@ const ai = getAI(app, { backend: new GoogleAIBackend() });
 const AI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
 const HOME = { lat: 35.64, lon: 139.5 }; // 稲城
 
-/** Android アプリの中で開いたときだけある端末機能（通知・画面を消さない・カレンダー） */
-export const native = window.FoodStockApp ?? null;
+// Android アプリの中だけにある端末機能。こちらから頼むのは postMessage、答えは onmessage で届く
+const port = window.FoodStockApp ?? null, DO = ["login", "logout", "keepScreenOn", "night", "notifyHour", "stock", "calendar", "askCalendar"];
+export const native = port && Object.fromEntries(DO.map((k) => [k, (...a) => port.postMessage(JSON.stringify([k, ...a]))]));
+let titles = []; // 端末カレンダーの今日の予定
+if (port) {
+  port.onmessage = (e) => { const [k, ...v] = JSON.parse(e.data); if (k === "calendar") { titles = v[0]; emit(); } if (k === "insets") { const r = document.documentElement.style; r.setProperty("--sat", `${v[0]}px`); r.setProperty("--sab", `${v[1]}px`); } };
+  native.calendar();
+}
 const memo = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 保存できない環境では覚えない */ } } };
 
 export const S = {
@@ -83,7 +89,7 @@ onAuthStateChanged(auth, (u) => {
   ["me", "fridges", ...ROOM].forEach((n) => sub(n)); watching = null; imported = added = false;
   Object.assign(S, { user: u, me: null, fridges: null, items: [], closed: [], shopping: [], meals: [], recipes: [], plans: [], dinners: {}, ready: {} });
   if (u) {
-    watch("me", doc(db, "users", u.uid), (s) => { S.me = { name: u.displayName, notifyHour: 18, ...s.data(), uid: u.uid }; native?.setNotifyHour?.(S.me.notifyHour); enter(); });
+    watch("me", doc(db, "users", u.uid), (s) => { S.me = { name: u.displayName, notifyHour: 18, ...s.data(), uid: u.uid }; native?.notifyHour(S.me.notifyHour); enter(); });
     watch("fridges", query(collection(db, "fridges"), where("members", "array-contains", u.uid)), (s) => { S.fridges = rows(s).filter((f) => !f.archived).sort((a, b) => a.name.localeCompare(b.name, "ja")); enter(); });
   }
   emit();
@@ -98,7 +104,7 @@ function enter() {
     Object.assign(S, { items: [], closed: [], shopping: [], meals: [], recipes: [], plans: [], dinners: {}, sug: null });
     if (!f) return;
     const byAt = (k) => (a, b) => (b[k] || 0) - (a[k] || 0);
-    watch("items", query(col("items"), where("status", "==", "active")), (s) => { S.items = rows(s).sort((a, b) => a.expiry.localeCompare(b.expiry)); S.sug ??= savedSuggest(); native?.saveStock?.(JSON.stringify(S.items.map(({ name, expiry, reserve }) => ({ name, expiry, reserve: !!reserve })))); autoMemo(); });
+    watch("items", query(col("items"), where("status", "==", "active")), (s) => { S.items = rows(s).sort((a, b) => a.expiry.localeCompare(b.expiry)); S.sug ??= savedSuggest(); native?.stock(f.name, S.items.map(({ name, expiry, reserve }) => ({ name, expiry, reserve: !!reserve }))); autoMemo(); });
     watch("closed", query(col("items"), where("closedAt", ">=", Date.now() - 400 * 864e5)), (s) => { S.closed = rows(s); autoMemo(); });
     watch("shopping", col("shopping"), (s) => { S.shopping = rows(s).sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0)); autoMemo(); });
     watch("meals", col("meals"), (s) => { S.meals = rows(s).sort(byAt("at")); });
@@ -194,14 +200,11 @@ async function budget() {
 }
 /** 今日の人数：夕飯の答え ＋（アプリなら）端末カレンダーの出張・来客 */
 export function dinner(date = today()) {
-  const ans = { ...S.dinners[date]?.ans }, titles = date === today() ? calendar() : [];
-  if (ans[S.user?.uid] === undefined && titles.some((s) => /出張/.test(s))) ans[S.user.uid] = "skip";
-  const c = D.dinnerCount(members(), ans), guest = titles.some((s) => /来客|お客/.test(s)) ? 2 : 0;
+  const ans = { ...S.dinners[date]?.ans }, plan = date === today() ? titles : [];
+  if (ans[S.user?.uid] === undefined && plan.some((s) => /出張/.test(s))) ans[S.user.uid] = "skip";
+  const c = D.dinnerCount(members(), ans), guest = plan.some((s) => /来客|お客/.test(s)) ? 2 : 0;
   return { ans, ...c, guest, servings: c.servings + guest };
 }
-let cal; // 1回だけ聞く
-const calendar = () => { if (cal === undefined) { try { cal = JSON.parse(native?.calendarToday?.() || "[]"); } catch { cal = []; } } return cal; };
-
 export function shrink(file, side, q = 0.85) {
   return new Promise((ok, ng) => {
     const img = new Image(), url = URL.createObjectURL(file);
@@ -232,8 +235,8 @@ const savedSuggest = () => { const s = memo.get("suggest"); return s && s.fid ==
 
 export const act = {
   // ---- 入る・冷蔵庫 ----
-  async login(email, pw) { await signInWithEmailAndPassword(auth, email.trim(), pw); native?.login?.(email.trim(), pw); },
-  logout() { native?.logout?.(); return signOut(auth); },
+  async login(email, pw) { await signInWithEmailAndPassword(auth, email.trim(), pw); native?.login(email.trim(), pw); },
+  logout() { native?.logout(); return signOut(auth); },
   async createFridge(name) {
     const r = doc(collection(db, "fridges")), code = code6(), now = Date.now(), b = writeBatch(db), me = S.me?.name || S.user.displayName || "メンバー";
     b.set(r, { name: name.trim() || "冷蔵庫", inviteCode: code, members: [uid()], memberNames: { [uid()]: me }, joinedAt: { [uid()]: now }, createdBy: uid(), createdAt: now, archived: false, staples: [], freezerCapacity: 30 });

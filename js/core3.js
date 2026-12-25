@@ -7,23 +7,24 @@ const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 const ymdOf = (y, m, d) => (y >= 2024 && y <= 2049 && m >= 1 && m <= 12 && d >= 1 && d <= lastDay(y, m) ? `${y}-${pad(m)}-${pad(d)}` : null);
 
 // ======================= 印字の期限 =======================
+// 後読み (?<!) は古い iPhone でファイルごと動かなくなるので使わない
 /** パッケージに印字された期限を YYYY-MM-DD にする。読めなければ null */
 export function parsePrintedDate(text, today) {
   const s = String(text ?? "").normalize("NFKC");
   // 年月日がそろった書き方。形が合っていて日付としておかしい物は、ほかの読み方をせずに「読めない」とする
   for (const re of [
-    /(?<!\d)(20\d{2})\s*[年./\-\s]\s*(\d{1,2})\s*[月./\-\s]\s*(\d{1,2})(?!\d)/g,
-    /(?<!\d)(\d{2})\s*[年./\-\s]\s*(\d{1,2})\s*[月./\-\s]\s*(\d{1,2})(?!\d)/g,
-    /(?<!\d)(20\d{2})(\d{2})(\d{2})(?!\d)/g,
-    /(?<!\d)(\d{2})(\d{2})(\d{2})(?!\d)/g,
+    /(?:^|\D)(20\d{2})\s*[年./\-\s]\s*(\d{1,2})\s*[月./\-\s]\s*(\d{1,2})(?!\d)/g,
+    /(?:^|\D)(\d{2})\s*[年./\-\s]\s*(\d{1,2})\s*[月./\-\s]\s*(\d{1,2})(?!\d)/g,
+    /(?:^|\D)(20\d{2})(\d{2})(\d{2})(?!\d)/g,
+    /(?:^|\D)(\d{2})(\d{2})(\d{2})(?!\d)/g,
   ]) {
     const all = [...s.matchAll(re)];
     for (const [, y, m, d] of all) { const v = ymdOf(+y < 100 ? 2000 + +y : +y, +m, +d); if (v) return v; }
     if (all.length) return null;
   }
-  const ym = /(?<!\d)(20\d{2})\s*[年./\-]\s*(\d{1,2})(?!\d)/.exec(s);
+  const ym = /(?:^|\D)(20\d{2})\s*[年./\-]\s*(\d{1,2})(?!\d)/.exec(s);
   if (ym) return ymdOf(+ym[1], +ym[2], 1) && ymdOf(+ym[1], +ym[2], lastDay(+ym[1], +ym[2]));
-  const two = /(?<!\d)(\d{1,2})\s*[年月./]\s*(\d{1,2})(?!\d)/.exec(s);
+  const two = /(?:^|\D)(\d{1,2})\s*[年月./]\s*(\d{1,2})(?!\d)/.exec(s);
   if (!two) return null;
   const a = +two[1], b = +two[2];
   if (a <= 12) { // 月日。60日前までは「切れたばかり」、それより前なら来年

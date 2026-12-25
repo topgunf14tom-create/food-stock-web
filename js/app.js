@@ -1,6 +1,6 @@
 // 食品管理：画面の組み立て（計算は core*.js、データは store.js、部品は ui/）
 import { html, render, useEffect, useState } from "./vendor/htm-preact.js";
-import { S, act, current, hush, onChange, run } from "./store.js";
+import { S, act, current, hush, native, onChange, run, say } from "./store.js";
 import { R, open, tab } from "./ui/route.js";
 import { Food, Icon, isNight } from "./ui/parts.js";
 import { Add, Check, Fridges, Item, NewFridge, Shelf, Shoot, Stock } from "./ui/stock.js";
@@ -32,7 +32,7 @@ function App() {
   useEffect(() => { const h = () => setNet(navigator.onLine); addEventListener("online", h); addEventListener("offline", h); return () => { removeEventListener("online", h); removeEventListener("offline", h); }; }, []);
   // 日付が変わったら「あと何日」を数え直す
   useEffect(() => { const h = () => document.visibilityState === "visible" && tick((n) => n + 1); document.addEventListener("visibilitychange", h); return () => document.removeEventListener("visibilitychange", h); }, []);
-  useEffect(() => { document.documentElement.classList.toggle("night", night); document.querySelector("meta[name=theme-color]").content = night ? "#2A3136" : "#FFFFFF"; }, [night]);
+  useEffect(() => { document.documentElement.classList.toggle("night", night); document.querySelector("meta[name=theme-color]").content = night ? "#2A3136" : "#FFFFFF"; native?.night(night); }, [night]);
   const locked = R.stack.length > 0 || S.busy; useEffect(() => { document.body.style.overflow = locked ? "hidden" : ""; }, [!!locked]);
   const T = TAB[R.tab];
   return html`<div class=${`app ${night ? "night" : ""}`}>
@@ -42,3 +42,10 @@ function App() {
     ${S.busy && html`<div class="wait" role="status"><div class="pics">${["牛乳", "にんじん", "卵"].map((n) => html`<${Food} name=${n} w=${64} />`)}</div>${S.busy}</div>`}</div>`;
 }
 render(html`<${App} />`, document.getElementById("app"));
+
+// 圏外でも開けるようにする。新しい版が届いたら、何も開いていないときだけ読み込み直す（アプリ版は同梱のファイルで動く）
+if (!native && "serviceWorker" in navigator && isSecureContext && location.hostname !== "127.0.0.1") {
+  const had = !!navigator.serviceWorker.controller; let done = false;
+  navigator.serviceWorker.register("firebase-messaging-sw.js").catch((e) => console.warn("sw", e));
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!had || done) return; done = true; if (!R.stack.length && !S.busy && performance.now() < 15000) location.reload(); else say("新しい版になりました。次に開いたときに切り替わります"); });
+}
