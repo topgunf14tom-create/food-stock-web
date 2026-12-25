@@ -17,7 +17,7 @@ export function initShelf(json) {
     .sort((a, b) => b.key.length - a.key.length || a.order - b.order);
 }
 
-function lookup(name) {
+export function lookup(name) {
   const n = normalizeName(name);
   if (n) for (const { key, entry } of index) if (n.includes(key)) return { entry, matched: true };
   return { entry: table.default, matched: false };
@@ -82,12 +82,12 @@ export const todayJst = () => jstDate(Date.now());
 // ======================= 第2弾・追加機能 =======================
 const ALIASES = { "たまご": "卵", "玉子": "卵", "とうふ": "豆腐", "人参": "にんじん", "玉葱": "玉ねぎ", "たまねぎ": "玉ねぎ", "胡瓜": "きゅうり", "椎茸": "しいたけ", "生姜": "しょうが", "挽肉": "ひき肉", "みそ": "味噌", "しょうゆ": "醤油" };
 const ALIAS_LIST = Object.entries(ALIASES).map(([a, b]) => [normalizeName(a), normalizeName(b)]);
-function canon(name) {
+export function canon(name) {
   let n = normalizeName(name);
   for (const [a, b] of ALIAS_LIST) n = n.split(a).join(b);
   return n;
 }
-function keyOf(n) {
+export function keyOf(n) {
   for (const { key } of index) if (n.includes(key)) return key;
   return null;
 }
