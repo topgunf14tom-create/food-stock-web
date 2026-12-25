@@ -1,8 +1,23 @@
-# 🥬 食品管理 Web版
+# 食品管理 Web版
 
-Android版（food-stock）と同じ冷蔵庫をブラウザで使うページです。iPhone では Safari の共有ボタン →「ホーム画面に追加」で使うと通知も受け取れます。
+2人で共有する冷蔵庫のアプリの画面です。iPhone は Safari の共有ボタン →「ホーム画面に追加」で使います。Android アプリ（[food-stock](https://github.com/topgunf14tom-create/food-stock)）も、中でこの画面を開きます。
 
-- 公開：GitHub Pages（Settings → Pages → main / root）
-- 設定：`js/config.js`（家計簿 Web版と同じ Firebase の値）。通知を使うには `vapidKey` にウェブプッシュ証明書の鍵を入れる
-- 期限の目安表 `shelf_life.json` は food-stock の `shared/` からコピーしたもの
-- テスト：`node --test`（Android版と同じテストケースで計算が一致するか）
+公開：<https://topgunf14tom-create.github.io/food-stock-web/>（main に入れると GitHub Pages が出します）
+
+## できること
+- **在庫**：冷蔵庫の棚に、期限の近い順に並ぶ。食品を押すとダイヤルで期限を直せる。直した日数は次の目安に使う
+- **入れる**：期限をまとめて撮る（品名と印字の日付を読む）、冷蔵庫の中を撮って見くらべる、名前で入れる、家計簿のレシートから自動
+- **備蓄の棚**：水・食べ物が何日分あるか、足りない分
+- **買い物**：食品と日用品を1枚のメモに。常備品・そろそろ切れる物・日用品は自動で書く。「買い物を終える」で食品だけ在庫へ
+- **レシピ**：使い切り3案、作りたい物、1週間の献立、レシピ帳、スクショからの読み取り、作りながら見る（タイマー、画面を消さない）、今日の夕飯いる？
+- **記録**：食べきった品数、捨てた金額、料理の写真、また作りたい
+- 昼と夜の表示。圏外でも開ける
+
+## 作りを変えるとき
+- `js/store.js` だけが Firebase に触る。`js/ui/` は画面、`js/core*.js` は計算、`js/pictures.js` は食品名・料理名と絵の対応
+- ファイルを変えたら **`node tools/shell.mjs`**（圏外用の一覧と版番号を作り直す。忘れるとテストで分かる）
+- テスト：`node --test`（計算）、`python3 e2e/run.py`（画面の通し確認）、`python3 e2e/offline.py`（圏外と版の入れ替え）。どれも偽の Firebase で動き、本物のデータには触らない
+- 設定：`js/config.js`（家計簿 Web版と同じ Firebase の値）。iPhone の通知を使うには `vapidKey` にウェブプッシュ証明書の鍵を入れる
+- 期限の目安表 `shelf_life.json` は food-stock の `shared/` と同じ物
+- 食品と料理の絵（`img/`）はこのアプリ用に作った CG。料理は自分で撮った写真があればそちらを出す
+- 読む量：Firestore の無料枠（1日5万件、家計簿と共用）に収めるため、記録は直近120日だけ読み、古い月は開いたときに読む
