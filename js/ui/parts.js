@@ -14,7 +14,7 @@ let was = "";
 export function topEdge() {
   const rolled = scrollY > 6; document.documentElement.classList.toggle("rolled", rolled);
   if (!native) return;
-  const night = isNight(), dark = night || (!rolled && !R.stack.length && !!document.querySelector(".page .hero")), k = `${night}${dark}`;
+  const night = isNight(), dark = night || (!rolled && !R.stack.length && !!document.querySelector(".page .hero, .netoff")), k = `${night}${dark}`;
   if (k !== was) { was = k; native.night(night, dark); }
 }
 

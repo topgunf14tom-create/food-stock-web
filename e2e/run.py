@@ -100,7 +100,12 @@ with sync_playwright() as pw:
     if r: bad_.append(('設定',r))
     ok(not bad_,f'時計の所に中身が重ならない {bad_}'); p.go_back(); p.wait_for_timeout(250)
     p.evaluate("()=>{window.FoodStockApp.sent=[];const f=window.FoodStockApp.postMessage.bind(window.FoodStockApp);window.FoodStockApp.postMessage=(s)=>{window.FoodStockApp.sent.push(JSON.parse(s));f(s)}}"); night="()=>window.FoodStockApp.sent.filter(m=>m[0]==='night').at(-1)"
-    a.tab('レシピ'); p.wait_for_timeout(200); x=p.evaluate(night); p.evaluate('scrollTo(0,300)'); p.wait_for_timeout(250); y=p.evaluate(night); p.evaluate('scrollTo(0,0)'); p.wait_for_timeout(250); a.tab('在庫'); p.wait_for_timeout(200); z=p.evaluate(night); ok([x,y,z]==[['night',False,True],['night',False,False],['night',False,False]],f'料理の写真の上では時計を白くする {[x,y,z]}'); a.end()
+    a.tab('レシピ'); p.wait_for_timeout(200); x=p.evaluate(night); p.evaluate('scrollTo(0,300)'); p.wait_for_timeout(250); y=p.evaluate(night); p.evaluate('scrollTo(0,0)'); p.wait_for_timeout(250); a.tab('在庫'); p.wait_for_timeout(200); z=p.evaluate(night); ok([x,y,z]==[['night',False,True],['night',False,False],['night',False,False]],f'料理の写真の上では時計を白くする {[x,y,z]}')
+    a.c.set_offline(True); p.wait_for_selector('.netoff'); p.wait_for_timeout(200); r=[]
+    for t in ('在庫','買い物','レシピ'):
+        a.tab(t); r.append(p.evaluate("()=>{const g=document.createRange();g.selectNodeContents(document.querySelector('.netoff'));return [Math.round(g.getBoundingClientRect().top),Math.round(document.querySelector('.head').getBoundingClientRect().height)]}"))
+    a.tab('買い物'); seen=p.evaluate("()=>!!document.elementFromPoint(195,48)?.closest('.netoff')"); ok(seen,'買い物の画面でも圏外の帯が見える'); a.tab('在庫'); p.wait_for_timeout(150)
+    ok(all(t>=36 and h==62 for t,h in r) and p.evaluate(night)==['night',False,True],f'圏外の帯の文字が時計と重ならない {r} {p.evaluate(night)}'); a.end()
     # ---- ほかの人が先に消した ----
     a=App(pw); p=a.p; item2=p.locator('.food[aria-label^="キムチ "]').first; item2.click(); p.wait_for_selector('.sheet'); p.evaluate("()=>{const k=[...window.__db].find(([k,v])=>v.name==='キムチ'&&v.status==='active')[0]; window.__db.delete(k)}"); p.evaluate("async()=>{const m=await import('/__fake.js'); await m.setDoc({path:'x/y'},{a:1})}"); p.wait_for_timeout(300); ok('もうありません' in p.locator('.sheet').inner_text(),'開いている間に消えても落ちない'); errs(a,'同時')
 print(f'{n-len(bad)}/{n} 成功'); sys.exit(1 if bad else 0)
