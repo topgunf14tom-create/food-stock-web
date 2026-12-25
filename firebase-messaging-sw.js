@@ -1,15 +1,17 @@
 // 圏外でも開けるようにする係と、ウェブ通知の受け取り（GitHub Actions の毎時ジョブから FCM で届く）
-const VERSION = "a5caefc8f8c3";
-const SHELL = ["index.html","shelf_life.json","manifest.webmanifest","css/app.css","js/app.js","js/config.js","js/core.js","js/core3.js","js/pictures.js","js/store.js","js/ui/cook.js","js/ui/log.js","js/ui/parts.js","js/ui/recipe.js","js/ui/route.js","js/ui/settings.js","js/ui/shop.js","js/ui/stock.js","js/vendor/firebase/firebase-ai.js","js/vendor/firebase/firebase-app-check.js","js/vendor/firebase/firebase-app.js","js/vendor/firebase/firebase-auth.js","js/vendor/firebase/firebase-firestore.js","js/vendor/firebase/firebase-messaging.js","js/vendor/htm-preact.js","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable.png","img/p/lamp0.webp","img/p/lamp1.webp","img/p/magnets.webp","img/p/mid-n.webp","img/p/mid.webp","img/p/steel-n.webp","img/p/steel.webp","img/p/table.webp","img/p/top-n.webp","img/p/top.webp"];
+const VERSION = "fb847241d7fa";
+const SHELL = ["index.html","shelf_life.json","manifest.webmanifest","css/app.css","js/app.js","js/config.js","js/core.js","js/core3.js","js/pictures.js","js/store.js","js/ui/cook.js","js/ui/log.js","js/ui/parts.js","js/ui/recipe.js","js/ui/route.js","js/ui/settings.js","js/ui/shop.js","js/ui/stock.js","js/vendor/firebase/firebase-ai.js","js/vendor/firebase/firebase-app-check.js","js/vendor/firebase/firebase-app-compat.js","js/vendor/firebase/firebase-app.js","js/vendor/firebase/firebase-auth.js","js/vendor/firebase/firebase-firestore.js","js/vendor/firebase/firebase-messaging-compat.js","js/vendor/firebase/firebase-messaging.js","js/vendor/htm-preact.js","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable.png","img/p/lamp0.webp","img/p/lamp1.webp","img/p/magnets.webp","img/p/mid-n.webp","img/p/mid.webp","img/p/steel-n.webp","img/p/steel.webp","img/p/table.webp","img/p/top-n.webp","img/p/top.webp"];
 const PICS = "pics-3ffe552c";
 const KEEP = `app-${VERSION}`, LIB = "font-1";
-importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js");
-importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging-compat.js");
-firebase.initializeApp({ apiKey: "AIzaSyALc8DxVK6c8Nvi9mJKz2DQl_oYt2PzbPU", authDomain: "kakeibo-80efa.firebaseapp.com", projectId: "kakeibo-80efa", messagingSenderId: "412249164963", appId: "1:412249164963:web:11e154258e9b1dfb040316" });
-firebase.messaging().onBackgroundMessage((p) => {
-  const d = p.data || {};
-  self.registration.showNotification(d.title || "食品管理", { body: d.body || "", icon: "icons/icon-192.png", data: { fid: d.fid || "" } });
-});
+// 通知が使えないブラウザ（iPhone の Safari のタブなど）では、ここが失敗しても圏外の係だけ動かす
+try {
+  importScripts("js/vendor/firebase/firebase-app-compat.js", "js/vendor/firebase/firebase-messaging-compat.js");
+  firebase.initializeApp({ apiKey: "AIzaSyALc8DxVK6c8Nvi9mJKz2DQl_oYt2PzbPU", authDomain: "kakeibo-80efa.firebaseapp.com", projectId: "kakeibo-80efa", messagingSenderId: "412249164963", appId: "1:412249164963:web:11e154258e9b1dfb040316" });
+  firebase.messaging().onBackgroundMessage((p) => {
+    const d = p.data || {};
+    self.registration.showNotification(d.title || "食品管理", { body: d.body || "", icon: "icons/icon-192.png", data: { fid: d.fid || "" } });
+  });
+} catch (e) { console.warn("通知は使えません", e); }
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const url = "./?fid=" + encodeURIComponent(e.notification.data?.fid || "");

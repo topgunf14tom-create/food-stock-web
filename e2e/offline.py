@@ -15,6 +15,13 @@ with sync_playwright() as pw:
     v.shutdown(); v.server_close(); p.goto(U); p.wait_for_selector('.food',timeout=8000); p.wait_for_timeout(600); ok(p.locator('.food').count()>10,'サーバーを止めても開ける'); ok(p.evaluate("()=>[...document.querySelectorAll('.bay .pic img')].slice(0,6).every(i=>i.complete&&i.naturalWidth>0)"),'一度見た食品の絵も出る')
     # 新しい版：中身を変えて版番号を上げると、次に開いたときに切り替わる
     a=(T/'js/ui/shop.js'); a.write_text(a.read_text().replace('買い物メモ" /><main>','買い物メモ2" /><main>')); w=(T/'firebase-messaging-sw.js').read_text(); (T/'firebase-messaging-sw.js').write_text(re.sub(r'const VERSION = ".*?"','const VERSION = "next"',w)); v=serve(port); p.goto(U); p.wait_for_selector('.nav'); p.evaluate('async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()}'); p.wait_for_timeout(2500); p.goto(U); p.wait_for_selector('.nav'); p.locator('.nav .tab',has_text='買い物').click(); p.wait_for_timeout(300); ok('買い物メモ2' in p.locator('.head').inner_text(),'新しい版に入れ替わる'); ks=p.evaluate('()=>caches.keys()'); ok([k for k in ks if k.startswith('app-')]==['app-next'],f'古い版は消える {ks}'); b.close()
+# 通知が使えないブラウザ（iPhone の Safari のタブなど）でも、圏外の係だけは動くか
+T=demo(pathlib.Path(tempfile.mkdtemp())/'app'); (T/'js/vendor/firebase/firebase-messaging-compat.js').write_text('throw new Error("このブラウザでは通知が使えません");'); h=(T/'index.html').read_text(); (T/'index.html').write_text(re.sub(r'<link rel="(stylesheet|preconnect)" href="https.*?>','',h)); v=serve(); U=f'http://localhost:{v.server_address[1]}/'
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--disable-background-networking']); p=b.new_page(); p.goto(U); p.wait_for_selector('.nav')
+    try: p.wait_for_function('()=>navigator.serviceWorker.controller',timeout=8000); v.shutdown(); v.server_close(); p.goto(U); p.wait_for_selector('.food',timeout=8000); ok(True,'通知が使えないブラウザでも圏外で開ける')
+    except Exception as e: ok(False,f'通知が使えないブラウザでも圏外で開ける {str(e)[:60]}')
+    b.close()
 # 本物の部品（偽物に替えない）で、外に一切つながらなくても画面が出るか
 from lib import BASE
 with sync_playwright() as pw:
