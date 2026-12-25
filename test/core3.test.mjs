@@ -84,6 +84,11 @@ test("棚分け：きょう・あしたは全部の場所から。備蓄は別",
   assert.deepEqual(s.reserve.map((i) => i.name), ["水"]);
 });
 
+test("棚分け：きょうまでの物を先頭に、過ぎた物はその次", () => {
+  const s = D.shelves([item("もやし", "2026-12-23"), item("牛乳", "2026-12-26"), item("豆腐", "2026-12-24"), item("鶏", "2026-12-25")], T);
+  assert.deepEqual(s.urgent.map((i) => i.name), ["鶏", "豆腐", "もやし", "牛乳"]);
+});
+
 test("備蓄：種類と1個あたりの量を名前から決める", () => {
   assert.deepEqual(D.reserveGuess("天然水 2L"), { kind: "water", per: 2 });
   assert.deepEqual(D.reserveGuess("水 500ml"), { kind: "water", per: 0.5 });
@@ -224,4 +229,18 @@ test("AIの答え：手順の先頭の番号は外す", () => {
 test("期限の写真の答え：印字の文字を優先して読み、読めない物は目安のまま", () => {
   const r = D.parseDated('{"items":[{"name":"牛乳","text":"26.12.28","date":"2025-12-28"},{"name":"豆腐","text":"","date":"2026-12-30"},{"name":"ハム","text":"??","date":null},{"name":""}]}', T);
   assert.deepEqual(r, [{ name: "牛乳", date: "2026-12-28", storage: "fridge" }, { name: "豆腐", date: "2026-12-30", storage: "fridge" }, { name: "ハム", date: null, storage: "fridge" }]);
+});
+
+test("冷蔵庫の写真：表記ゆれ・総称は在庫の物とみなす", () => {
+  const st = [item("たまご", "2027-01-05"), item("豚こま切れ", "2026-12-27"), item("ﾄｳﾌ ｷﾇｺﾞｼ", "2026-12-28"), item("納豆", "2027-01-01"), item("アイス", "2027-03-01", { storage: "freezer" })];
+  const r = D.photoMatch(["卵", "豚肉", "豆腐", "レタス", "卵"], st, "fridge");
+  assert.deepEqual(r.toAdd, ["レタス", "卵"]);
+  assert.deepEqual(r.missing.map((i) => i.name), ["納豆"]);
+  assert.deepEqual(r.matched.map((i) => i.name), ["たまご", "豚こま切れ", "ﾄｳﾌ ｷﾇｺﾞｼ"]);
+});
+test("使った量の見当：分量の書き方から", () => {
+  const f = D.useGuess;
+  assert.equal(f("ほうれん草", "1/2束"), 0.5); assert.equal(f("鶏むね肉", "1枚"), 1); assert.equal(f("牛乳", "200ml"), 0.25); assert.equal(f("牛乳", "500ml"), 0.5);
+  assert.equal(f("卵", "2個"), 0.25); assert.equal(f("たまご", "5個"), 0.5); assert.equal(f("にんじん", "半分"), 0.5); assert.equal(f("キャベツ", "1/4個"), 0.25);
+  assert.equal(f("マヨネーズ", "大さじ2"), 0.25); assert.equal(f("しょうが", "1かけ"), 0.25); assert.equal(f("豚こま", "200g"), 1); assert.equal(f("鮭", undefined), 1); assert.equal(f("豆腐", "１／２丁"), 0.5);
 });

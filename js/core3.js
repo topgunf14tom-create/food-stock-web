@@ -66,7 +66,8 @@ export function shelves(items, today) {
   const on = items.filter((i) => i.status === "active").sort((a, b) => a.expiry.localeCompare(b.expiry));
   const mine = on.filter((i) => !i.reserve), d = (i) => daysLeft(i.expiry, today), at = (s) => mine.filter((i) => i.storage === s);
   return {
-    urgent: mine.filter((i) => d(i) <= 1), week: at("fridge").filter((i) => d(i) > 1 && d(i) <= 7), later: at("fridge").filter((i) => d(i) > 7),
+    // 今日使う物が主役。過ぎた物（新しい順）、あしたの物が続く
+    urgent: [...mine.filter((i) => d(i) === 0), ...mine.filter((i) => d(i) < 0).reverse(), ...mine.filter((i) => d(i) === 1)], week: at("fridge").filter((i) => d(i) > 1 && d(i) <= 7), later: at("fridge").filter((i) => d(i) > 7),
     freezer: at("freezer"), pantry: at("pantry"), reserve: on.filter((i) => i.reserve),
   };
 }
@@ -154,6 +155,22 @@ export function missingFor(recipe, stock, pantry = []) {
 }
 /** 材料に当たる在庫（期限の近い順に1つ） */
 export const stockFor = (name, stock) => stock.filter((i) => i.status === "active" && !i.reserve && fits(name, i.name)).sort((a, b) => a.expiry.localeCompare(b.expiry))[0] ?? null;
+
+/** 冷蔵庫の写真と在庫の見くらべ。「卵」と「たまご」、「豚肉」と「豚こま」は同じ物とみなす */
+export function photoMatch(names, stock, storage) {
+  const pool = stock.filter((i) => i.status === "active" && i.storage === storage), matched = [], toAdd = [];
+  for (const n of names) { const at = pool.findIndex((i) => fits(n, i.name)); if (at >= 0) matched.push(pool.splice(at, 1)[0]); else toAdd.push(n); }
+  return { toAdd, missing: pool, matched };
+}
+/** 分量の書き方から、買った1つ分のどれくらいを使うかの見当（0.25・0.5・1） */
+export function useGuess(name, amount) {
+  const a = String(amount ?? "").normalize("NFKC").replace(/⁄/g, "/"), ml = /(\d+)\s*(?:ml|cc)/i.exec(a), pc = /^(\d+)\s*個/.exec(a);
+  if (/1\/2|半/.test(a)) return 0.5;
+  if (/1\/[3-9]|大さじ|小さじ|少々|適量|つまみ|かけ|片/.test(a)) return 0.25;
+  if (ml) return +ml[1] <= 250 ? 0.25 : +ml[1] <= 600 ? 0.5 : 1;
+  if (pc && canon(name).includes("卵")) return +pc[1] <= 3 ? 0.25 : +pc[1] <= 6 ? 0.5 : 1; // 10個入りとみる
+  return 1;
+}
 
 /** 手順の文から時間を拾ってタイマーにする。幅のある時間は短いほう */
 export function stepTimers(text) {
