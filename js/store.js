@@ -126,7 +126,7 @@ async function autoMemo() {
   const seen = new Set(), pick = list.filter(([n]) => !skip(n) && !seen.has(C.canon(n)) && seen.add(C.canon(n)));
   if (!pick.length || current()?.id !== f.id) return;
   const b = writeBatch(db); pick.forEach(([n, r, note]) => b.set(ref("shopping", autoId(n), f.id), memoRow(n, r, note, r === "daily" ? "daily" : "food"))); send(b.commit());
-  say(`買い物メモに${pick.length}品を足しました`);
+  say(pick.length === 1 ? `「${pick[0][0]}」を買い物メモに書きました` : `「${pick[0][0]}」など${pick.length}品を買い物メモに書きました`);
 }
 async function dailySoon(f, t) {
   const hid = S.me.householdId, key = `daily-${f.id}`;

@@ -10,9 +10,8 @@ const put = (o, keys, v) => { const k = keys[0]; if (keys.length === 1) o[k] = v
 const merge = (o, d) => { for (const [k, v] of Object.entries(d)) if (v && typeof v === "object" && !Array.isArray(v) && !v[OP]) { o[k] = o[k] && typeof o[k] === "object" ? o[k] : {}; merge(o[k], v); } else put(o, [k], v); };
 const plain = (d) => { const o = {}; for (const [k, v] of Object.entries(d)) put(o, [k], v); return o; };
 let id = 0;
-export const doc = (a, ...p) => (a?.type === "col" ? { type: "doc", path: `${a.path}/${p[0] ?? `new${++id}`}` } : { type: "doc", path: p.join("/") });
-for (const f of [doc]) f.toString = () => "doc";
 const withId = (r) => ({ ...r, id: r.path.split("/").pop() });
+export const doc = (a, ...p) => withId({ type: "doc", path: a?.type === "col" ? `${a.path}/${p[0] ?? `new${++id}`}` : p.join("/") });
 export const collection = (_, ...p) => ({ type: "col", path: p.join("/") });
 export const where = (field, op, value) => ({ field, op, value });
 export const query = (c, ...w) => ({ ...c, w });

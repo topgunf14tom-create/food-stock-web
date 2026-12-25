@@ -31,7 +31,7 @@ export function Stock({ night }) {
   const urgent = s.freezer.length ? soon(s.freezer, 2) : 0, pan = soon(s.pantry, 2), res = soon(s.reserve, 30);
   return html`<header class="head frame"><button class="ttl grow" onClick=${() => open("fridges")}><span class="cut">${f.name}</span><${Icon} n="down" s=${16} /></button><${Tools} /></header>
     <main class="inner">
-      ${advice.map(({ item, until }) => html`<button class="advice" key=${item.id} onClick=${() => act.move(item, "freezer")}><${Food} name=${item.name} w=${52} /><span class="grow">${item.name}は期限まで夕飯の予定がありません。冷凍すると${md(until)}までもちます</span><span class="go">冷凍した</span></button>`)}
+      ${advice.length > 0 && html`<section class="advice"><p>期限まで夕飯を食べる日がありません。冷凍すると${md(advice[0].until)}ごろまでもちます</p><div class="row">${advice.slice(0, 4).map(({ item }) => html`<button key=${item.id} aria-label=${`${item.name}を冷凍した`} onClick=${() => act.move(item, "freezer")}><${Food} name=${item.name} w=${56} /><b class="cut">${item.name}</b><span>冷凍した</span></button>`)}</div></section>`}
       ${ready && !S.items.length ? html`<section class="bay top"><p class="vacant">冷蔵庫はからっぽです。<br />下の「入れる」から食品を入れてください</p></section><div class="rail" />`
       : html`<${Shelves} hero night=${night} groups=${[{ tag: "きょう・あした", items: s.urgent, hero: true }, { tag: "1週間のうち", items: s.week }, { tag: "まだ大丈夫", items: s.later }]} />`}
       ${ready && S.items.length > 0 && !s.urgent.length && !s.week.length && !s.later.length ? html`<section class="bay"><p class="vacant">冷蔵室の食品はありません</p></section><div class="rail" />` : ""}

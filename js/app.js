@@ -38,7 +38,7 @@ function App() {
   return html`<div class=${`app ${night ? "night" : ""}`}>
     ${S.user === null ? html`<${Login} />` : !body ? html`<div class="steel" />` : !f ? html`<${First} />` : html`${!net && html`<div class="netoff">圏外です。書いた内容は、つながったときに送ります</div>`}<${T} key=${`${R.tab}-${f.id}`} night=${night} /><${Nav} />
       ${R.stack.map(({ name, props, k }) => { const L = LAYER[name]; return html`<${L} key=${k} ...${props} night=${night} />`; })}`}
-    ${S.toast && html`<div class="toast" role="status" key=${S.toast.at}><span class="grow">${S.toast.msg}</span>${S.toast.undo && html`<button onClick=${() => { const u = S.toast.undo; hush(); u(); }}>元に戻す</button>`}</div>`}
+    ${S.toast && html`<div class=${`toast ${R.stack.length ? "high" : ""}`} role="status" key=${S.toast.at}><span class="grow">${S.toast.msg}</span>${S.toast.undo && html`<button onClick=${() => { const u = S.toast.undo; hush(); u(); }}>元に戻す</button>`}</div>`}
     ${S.busy && html`<div class="wait" role="status"><div class="pics">${["牛乳", "にんじん", "卵"].map((n) => html`<${Food} name=${n} w=${64} />`)}</div>${S.busy}</div>`}</div>`;
 }
 render(html`<${App} />`, document.getElementById("app"));
