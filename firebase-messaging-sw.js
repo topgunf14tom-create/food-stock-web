@@ -1,5 +1,5 @@
 // 圏外でも開けるようにする係と、ウェブ通知の受け取り（GitHub Actions の毎時ジョブから FCM で届く）
-const VERSION = "3918da810360";
+const VERSION = "a5caefc8f8c3";
 const SHELL = ["index.html","shelf_life.json","manifest.webmanifest","css/app.css","js/app.js","js/config.js","js/core.js","js/core3.js","js/pictures.js","js/store.js","js/ui/cook.js","js/ui/log.js","js/ui/parts.js","js/ui/recipe.js","js/ui/route.js","js/ui/settings.js","js/ui/shop.js","js/ui/stock.js","js/vendor/firebase/firebase-ai.js","js/vendor/firebase/firebase-app-check.js","js/vendor/firebase/firebase-app.js","js/vendor/firebase/firebase-auth.js","js/vendor/firebase/firebase-firestore.js","js/vendor/firebase/firebase-messaging.js","js/vendor/htm-preact.js","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable.png","img/p/lamp0.webp","img/p/lamp1.webp","img/p/magnets.webp","img/p/mid-n.webp","img/p/mid.webp","img/p/steel-n.webp","img/p/steel.webp","img/p/table.webp","img/p/top-n.webp","img/p/top.webp"];
 const PICS = "pics-3ffe552c";
 const KEEP = `app-${VERSION}`, LIB = "font-1";

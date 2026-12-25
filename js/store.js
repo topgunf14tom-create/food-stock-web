@@ -5,7 +5,7 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, getDocs,
   setDoc, updateDoc, deleteDoc, writeBatch, runTransaction, arrayUnion, arrayRemove, FieldPath,
 } from "./vendor/firebase/firebase-firestore.js";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "./vendor/firebase/firebase-app-check.js";
+import { CustomProvider, initializeAppCheck, ReCaptchaEnterpriseProvider } from "./vendor/firebase/firebase-app-check.js";
 import { getAI, getGenerativeModel, GoogleAIBackend } from "./vendor/firebase/firebase-ai.js";
 import { getMessaging, getToken, isSupported } from "./vendor/firebase/firebase-messaging.js";
 import { firebaseConfig, recaptchaSiteKey, vapidKey } from "./config.js";
@@ -14,8 +14,25 @@ import * as D from "./core3.js";
 import { DISH_KINDS } from "./pictures.js";
 
 C.initShelf(await (await fetch("shelf_life.json")).json());
+// Android アプリの中だけにある端末機能。こちらから頼むのは postMessage、答えは onmessage で届く
+const port = window.FoodStockApp ?? null, DO = ["login", "logout", "keepScreenOn", "night", "notifyHour", "stock", "calendar", "askCalendar"];
+export const native = port && Object.fromEntries(DO.map((k) => [k, (...a) => port.postMessage(JSON.stringify([k, ...a]))]));
+let titles = []; // 端末カレンダーの今日の予定
+if (port) {
+  port.onmessage = (e) => { const [k, ...v] = JSON.parse(e.data); if (k === "calendar") { titles = v[0]; emit(); } if (k === "appCheck") answer?.(...v); if (k === "insets") { const r = document.documentElement.style; r.setProperty("--sat", `${v[0]}px`); r.setProperty("--sab", `${v[1]}px`); } };
+  native.calendar();
+}
 const app = initializeApp(firebaseConfig);
-if (recaptchaSiteKey) initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(recaptchaSiteKey), isTokenAutoRefreshEnabled: true });
+
+// AI の利用確認（App Check）。Web 版は reCAPTCHA、Android アプリは端末の確認を使い、だめなら reCAPTCHA にする。
+// SDK は reCAPTCHA が読み込めない間（圏外で開いたときなど）いつまでも待ち、データの同期まで止まる。時間を切り、次に聞かれたら読み込み直す
+const within = (p, ms) => Promise.race([p, new Promise((_, ng) => setTimeout(() => ng(new Error("App Check の答えが返ってきません")), ms))]);
+const robot = recaptchaSiteKey ? new ReCaptchaEnterpriseProvider(recaptchaSiteKey) : null;
+const webProof = async () => { if (!robot) throw new Error("App Check が使えません"); if (!window.grecaptcha?.enterprise) robot.initialize(app); return within(robot.getToken(), 10000); };
+let answer; // 端末からの答えを受け取る所
+const appProof = () => within(new Promise((ok, ng) => { answer = (token, until) => (token ? ok({ token, expireTimeMillis: until }) : ng(new Error("端末の App Check が使えません"))); port.postMessage('["appCheck"]'); }), 10000);
+export const proof = () => (port ? appProof().catch((e) => { console.warn(e); return webProof(); }) : webProof());
+if (port || robot) initializeAppCheck(app, { provider: new CustomProvider({ getToken: proof }), isTokenAutoRefreshEnabled: !port });
 const auth = getAuth(app);
 const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 const ai = getAI(app, { backend: new GoogleAIBackend() });
@@ -23,14 +40,6 @@ const ai = getAI(app, { backend: new GoogleAIBackend() });
 const AI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
 const HOME = { lat: 35.64, lon: 139.5 }; // 稲城
 
-// Android アプリの中だけにある端末機能。こちらから頼むのは postMessage、答えは onmessage で届く
-const port = window.FoodStockApp ?? null, DO = ["login", "logout", "keepScreenOn", "night", "notifyHour", "stock", "calendar", "askCalendar"];
-export const native = port && Object.fromEntries(DO.map((k) => [k, (...a) => port.postMessage(JSON.stringify([k, ...a]))]));
-let titles = []; // 端末カレンダーの今日の予定
-if (port) {
-  port.onmessage = (e) => { const [k, ...v] = JSON.parse(e.data); if (k === "calendar") { titles = v[0]; emit(); } if (k === "insets") { const r = document.documentElement.style; r.setProperty("--sat", `${v[0]}px`); r.setProperty("--sab", `${v[1]}px`); } };
-  native.calendar();
-}
 const memo = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 保存できない環境では覚えない */ } } };
 
 export const S = {
@@ -64,7 +73,7 @@ const text = (e) => {
   const m = String(e?.message || e), st = e?.customErrorData?.status;
   if (!navigator.onLine) return "インターネットにつながっていません。つながる所でもう一度試してください";
   if (st === 429 || /quota|RESOURCE_EXHAUSTED/i.test(m)) return "AIの今日の無料分を使い切りました。明日また使えます";
-  if (/app-?check|attestation/i.test(m)) return "AIの利用確認（App Check）に失敗しました。時間をおいて試してください";
+  if (/app[- ]?check|attestation/i.test(m)) return "AIの利用確認（App Check）に失敗しました。時間をおいて試してください";
   if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(m)) return "メールアドレスかパスワードが違います";
   if (/permission|insufficient/i.test(m)) return "この冷蔵庫を変更する権限がありません。招待コードで参加し直してください";
   return /[ぁ-んァ-ン一-龥]/.test(m) ? m : `うまくいきませんでした（${m.slice(0, 80)}）`;

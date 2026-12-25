@@ -20,6 +20,10 @@ from lib import BASE
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--disable-background-networking']); c=b.new_context(viewport={'width':390,'height':844},service_workers='block'); e=[]; c.route('**/*',lambda r:r.continue_() if r.request.url.startswith(BASE) else r.abort()); p=c.new_page(); p.on('pageerror',lambda x:e.append(str(x)))
     p.goto(BASE); p.wait_for_selector('input[type=password]',timeout=15000); ok(p.get_by_role('button',name='ログイン').is_visible() and not e,f'本物の部品だけで、圏外でもログイン画面が出る {e[:2]}'); 
+    # 利用確認（App Check）の部品が読み込めないとき、SDK まかせだと永久に待って同期も止まる
+    p=c.new_page(); p.goto(BASE); p.wait_for_selector('input[type=password]')
+    r=p.evaluate("async()=>{const m=await import('/js/store.js'),t=Date.now();return Promise.race([m.proof().then(()=>[0,'取れた'],e=>[Date.now()-t,String(e)]),new Promise(k=>setTimeout(()=>k([99999,'返ってこない']),14000))])}")
+    ok(5000<r[0]<12000,f'利用確認が取れなくても待ち続けない {r}')
     # 電波はあるのに文字のサーバーが返事をしない（電車の中など）
     c=b.new_context(viewport={'width':390,'height':844},service_workers='block'); held=[]; c.route('**/*',lambda r:r.continue_() if r.request.url.startswith(BASE) else held.append(r) if 'fonts.' in r.request.url else r.abort()); p=c.new_page()
     try: p.goto(BASE,wait_until='commit'); p.wait_for_selector('input[type=password]',timeout=6000); ok(True,'文字のサーバーが返事をしなくても画面が出る')

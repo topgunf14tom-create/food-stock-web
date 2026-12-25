@@ -35,8 +35,9 @@ export const getDoc = async (r) => snap(r.path), getDocs = async (q) => ({ ...co
 const many = () => { const ops = []; const add = (k) => (r, ...a) => { a.forEach((x) => bad(x, r.path)); ops.push([k, r, a]); return b; }; const b = { set: add("set"), update: add("update"), delete: add("delete"), commit: async () => { ops.forEach(([k, r, a]) => W[k](r, ...a)); (window.__log ??= []).push(["batch", ops.length, ops.map(([k, r]) => `${k} ${r.path}`)]); fire(); } }; return b; };
 export const writeBatch = many;
 export const runTransaction = async (_, fn) => { const b = many(); const v = await fn({ get: async (r) => snap(r.path), set: b.set, update: b.update, delete: b.delete }); await b.commit(); return v; };
-export const initializeApp = () => ({}), initializeFirestore = () => ({}), persistentLocalCache = () => ({}), persistentMultipleTabManager = () => ({}), initializeAppCheck = () => ({});
-export class ReCaptchaEnterpriseProvider {} export class GoogleAIBackend {}
+export const initializeApp = () => ({}), initializeFirestore = () => ({}), persistentLocalCache = () => ({}), persistentMultipleTabManager = () => ({}), initializeAppCheck = (_, o) => (window.__appCheck = o);
+export class CustomProvider { constructor(o) { this.getToken = o.getToken; } }
+export class ReCaptchaEnterpriseProvider { initialize() { this.ready = true; } async getToken() { if (!this.ready) throw new Error("initialize されていません"); return { token: "recaptcha", expireTimeMillis: Date.now() + 36e5 }; } } export class GoogleAIBackend {}
 let user = window.__user ?? null; const auth = {}, who = new Set();
 export const getAuth = () => auth, onAuthStateChanged = (_, fn) => { who.add(fn); setTimeout(() => fn(user), 0); return () => who.delete(fn); };
 const as = (u) => { user = u; who.forEach((f) => f(u)); };
